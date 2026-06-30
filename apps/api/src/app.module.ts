@@ -8,6 +8,12 @@ import { OutboxModule } from './modules/outbox/outbox.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { RbacModule } from './modules/rbac/rbac.module';
 import { TenancyModule } from './modules/tenancy/tenancy.module';
+import { ItemCatalogModule } from './modules/item-catalog/item-catalog.module';
+import { ClientsModule } from './modules/clients/clients.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
+import { BagsModule } from './modules/bags/bags.module';
+import { RateCardsModule } from './modules/rate-cards/rate-cards.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 
@@ -22,6 +28,12 @@ import { RolesGuard } from './guards/roles.guard';
  *  - {@link AuthModule}     Admin password + Worker OTP, rotating refresh
  *  - {@link RbacModule}     matrix-driven role/action permissions (global)
  *  - {@link TenancyModule}  request-context resolution + ownership checks (global)
+ *  - {@link ItemCatalogModule}  Item_Type_Catalog management (M1, Req 6)
+ *  - {@link ClientsModule}  Client management + Client 360 (M1, Req 4)
+ *  - {@link SchedulesModule}  Schedule calendar + holidays (M1, Req 5)
+ *  - {@link BagsModule}     Bag assignment + tag uniqueness + totals (M1, Req 7)
+ *  - {@link RateCardsModule}  Rate-card persistence, no invoicing (M1, Req 23)
+ *  - {@link SettingsModule}  Tenant/per-client settings + resolution (M1, Req 10.6/21)
  *
  * Two RBAC enforcement points are registered globally in the request lifecycle
  * (design "Request Lifecycle and Layering"): {@link JwtAuthGuard} authenticates
@@ -39,6 +51,12 @@ import { RolesGuard } from './guards/roles.guard';
     AuthModule,
     RbacModule,
     TenancyModule,
+    ItemCatalogModule,
+    ClientsModule,
+    SchedulesModule,
+    BagsModule,
+    RateCardsModule,
+    SettingsModule,
   ],
   providers: [
     // Order matters: authenticate (JwtAuthGuard) before authorizing (RolesGuard).

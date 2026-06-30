@@ -177,81 +177,81 @@ iterations. Tasks marked with `*` are optional test tasks. Shared PBT arbitrarie
 
 ### M1 — Client Catalog
 
-- [ ] 7. Implement Item Type Catalog
-  - [ ] 7.1 Implement item-catalog module
+- [x] 7. Implement Item Type Catalog
+  - [x] 7.1 Implement item-catalog module
     - Create `apps/api/src/modules/item-catalog/` (`module`, `controller`, `service`): `POST /item-types`, `GET /item-types`
     - Restrict selectable item types for columns to catalog entries
     - _Requirements: 6.1, 6.2_
 
-  - [ ]* 7.2 Write unit tests for catalog availability and column restriction
+  - [x]* 7.2 Write unit tests for catalog availability and column restriction
     - Catalog add makes item selectable; column config rejects non-catalog types
     - _Requirements: 6.1, 6.2_
 
-- [ ] 8. Implement Client management
-  - [ ] 8.1 Implement client CRUD, add-client wizard, and roster search/filter
+- [x] 8. Implement Client management
+  - [x] 8.1 Implement client CRUD, add-client wizard, and roster search/filter
     - Create `apps/api/src/modules/clients/` (`module`, `controller`, `service`): `POST /clients`, `GET /clients?type=&active=&q=`
     - Define `client.schema.ts`; persist Client_Type and the per-client `clientId` (Client Scope == own id)
     - _Requirements: 4.1, 4.2_
 
-  - [ ] 8.2 Implement per-client item columns configuration
+  - [x] 8.2 Implement per-client item columns configuration
     - `PUT /clients/:id/item-columns` storing selected catalog item types as ordered count columns
     - _Requirements: 4.3, 6.2_
 
-  - [ ] 8.3 Implement two-fixed-weekday recurring schedule assignment
+  - [x] 8.3 Implement two-fixed-weekday recurring schedule assignment
     - `PUT /clients/:id/schedule` enforcing exactly two weekdays (pickup/delivery rows)
     - _Requirements: 4.4_
 
-  - [ ] 8.4 Implement Hotel fast-TAT flag and activate/deactivate
+  - [x] 8.4 Implement Hotel fast-TAT flag and activate/deactivate
     - Allow `fastTat` only for Hotel; `POST /clients/:id/deactivate` excludes from new schedule generation while retaining history
     - _Requirements: 4.5, 4.6_
 
-  - [ ] 8.5 Implement Client 360 view service
+  - [x] 8.5 Implement Client 360 view service
     - Create `client-360.service.ts` + `GET /clients/:id/360` aggregating profile, schedule, item config, lots, complaints, outstanding issues
     - _Requirements: 4.7_
 
-  - [ ]* 8.6 Write unit tests for two-weekday and fast-TAT constraints
+  - [x]* 8.6 Write unit tests for two-weekday and fast-TAT constraints
     - Reject !=2 weekdays; reject fast-TAT on non-Hotel; deactivation retains history
     - _Requirements: 4.4, 4.5, 4.6_
 
-- [ ] 9. Implement Schedule calendar
-  - [ ] 9.1 Implement schedules module (weekly calendar, daily route, holidays)
+- [x] 9. Implement Schedule calendar
+  - [x] 9.1 Implement schedules module (weekly calendar, daily route, holidays)
     - Create `apps/api/src/modules/schedules/` (`module`, `controller`, `service`): `GET /schedules/week`, `GET /schedules/day`, `POST /schedules/holidays`
     - Color-code entries by Client_Type (Hotel=Amber, Hostel=Teal, School=Blue, PG=Green, Coaching=Orange); holidays excluded from generation
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-  - [ ]* 9.2 Write unit tests for color mapping and holiday exclusion
+  - [x]* 9.2 Write unit tests for color mapping and holiday exclusion
     - Each client type maps to correct color; holiday dates excluded for all clients
     - _Requirements: 5.2, 5.4_
 
-- [ ] 10. Implement Bag management
-  - [ ] 10.1 Implement bags module (assign, tag uniqueness, status, totals)
+- [x] 10. Implement Bag management
+  - [x] 10.1 Implement bags module (assign, tag uniqueness, status, totals)
     - Create `apps/api/src/modules/bags/` (`module`, `controller`, `service`): `POST /clients/:id/bags`, `PATCH /bags/:id/status`, `GET /clients/:id/bag-totals`
     - Restrict assignment to Hostel/PG; enforce global tag-number uniqueness; validate label(1-100)/description(0-500)/tag(1-50); inactive bag rejects new counts; compute per-bag, per-client, and overall totals
     - Define `bag.schema.ts`
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.7, 7.8_
 
-  - [ ]* 10.2 Write property test for bag tag-number uniqueness
+  - [x]* 10.2 Write property test for bag tag-number uniqueness
     - **Property 16: Bag tag-number uniqueness** — duplicate tag number rejected, existing bags unchanged
     - **Validates: Requirements 7.4**
 
-  - [ ]* 10.3 Write property test for bag assignment restricted to Hostel/PG
+  - [x]* 10.3 Write property test for bag assignment restricted to Hostel/PG
     - **Property 17: Bag assignment restricted to Hostel/PG** — accepted iff client type is Hostel or PG
     - **Validates: Requirements 7.2**
 
-  - [ ]* 10.4 Write property test for bag totals aggregation
+  - [x]* 10.4 Write property test for bag totals aggregation
     - **Property 18: Bag totals aggregation** — per-client total equals sum of per-bag totals (Active + Inactive)
     - **Validates: Requirements 7.8**
 
-- [ ] 11. Implement Rate Card and Settings storage
-  - [ ] 11.1 Implement rate card persistence (no invoicing)
+- [x] 11. Implement Rate Card and Settings storage
+  - [x] 11.1 Implement rate card persistence (no invoicing)
     - Create CRUD persistence for `RateCard` (pricePaise) with no invoice generation
     - _Requirements: 23.1, 23.2_
 
-  - [ ] 11.2 Implement Setting management module
+  - [x] 11.2 Implement Setting management module
     - Create `apps/api/src/modules/settings/` (`module`, `controller`, `service`) reading/writing `Setting` rows with tenant-wide defaults + optional per-client overrides for `SHORTFALL_THRESHOLD`, `MEDIA_MAX_BYTES`, `SIGNED_URL_TTL_SECONDS`, and `OTP_IP_RATE_LIMIT`
     - _Requirements: 10.6, 21.3, 21.4_
 
-- [ ] 12. M1 Checkpoint
+- [x] 12. M1 Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ### M2 — Delivery Boy Field App

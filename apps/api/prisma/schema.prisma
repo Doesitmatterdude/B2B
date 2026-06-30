@@ -605,3 +605,15 @@ model Setting {
   @@unique([tenantId, clientId, key])
   @@index([tenantId])
 }
+
+model Holiday {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid // operator tenant (one value this build)
+  date      DateTime  @db.Date // civil date excluded from schedule generation (Req 5.4)
+  reason    String? // optional admin note, <=500 chars
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@unique([tenantId, date])
+  @@index([tenantId])
+}

@@ -31,6 +31,18 @@
     "5.3 Write property test for RBAC permission consistency": {
       "status": "passed",
       "lastRunTimestamp": 1782785052821
+    },
+    "10.2 Write property test for bag tag-number uniqueness": {
+      "status": "passed",
+      "lastRunTimestamp": 1782787455660
+    },
+    "10.3 Write property test for bag assignment restricted to Hostel/PG": {
+      "status": "passed",
+      "lastRunTimestamp": 1782787460517
+    },
+    "10.4 Write property test for bag totals aggregation": {
+      "status": "passed",
+      "lastRunTimestamp": 1782787463217
     }
   },
   "executionHistory": {}

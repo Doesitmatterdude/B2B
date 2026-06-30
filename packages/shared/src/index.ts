@@ -11,12 +11,17 @@ export * from './enums';
 export * from './money';
 export * from './datetime';
 
+// Presentation mappings
+export * from './client-type-color';
+
 // Common schema primitives
 export * from './schemas/common';
 
 // Domain schemas
 export * from './schemas/auth.schema';
 export * from './schemas/client.schema';
+export * from './schemas/schedule.schema';
+export * from './schemas/item-type.schema';
 export * from './schemas/bag.schema';
 export * from './schemas/count.schema';
 export * from './schemas/lot.schema';
@@ -24,3 +29,5 @@ export * from './schemas/discrepancy.schema';
 export * from './schemas/investigation.schema';
 export * from './schemas/complaint.schema';
 export * from './schemas/packing-slip.schema';
+export * from './schemas/rate-card.schema';
+export * from './schemas/settings.schema';

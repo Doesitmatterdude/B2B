@@ -264,6 +264,15 @@ CREATE POLICY setting_tenant ON "Setting"
   USING      ("tenantId" = current_setting('app.tenant_id')::uuid)
   WITH CHECK ("tenantId" = current_setting('app.tenant_id')::uuid);
 
+-- Holiday is tenant-scoped (not client-owned): a holiday excludes a date from
+-- schedule generation for ALL clients of the operator tenant (Req 5.4), so it
+-- carries only the tenant predicate. Admins manage it; RLS guarantees
+-- operator-tenant isolation (Req 3.2, 3.4).
+DROP POLICY IF EXISTS holiday_tenant ON "Holiday";
+CREATE POLICY holiday_tenant ON "Holiday"
+  USING      ("tenantId" = current_setting('app.tenant_id')::uuid)
+  WITH CHECK ("tenantId" = current_setting('app.tenant_id')::uuid);
+
 DROP POLICY IF EXISTS auditlog_tenant ON "AuditLog";
 CREATE POLICY auditlog_tenant ON "AuditLog"
   USING      ("tenantId" = current_setting('app.tenant_id')::uuid)
