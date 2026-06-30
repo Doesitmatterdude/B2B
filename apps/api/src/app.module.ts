@@ -21,6 +21,8 @@ import { InvestigationsModule } from './modules/investigations/investigations.mo
 import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { MediaModule } from './modules/media/media.module';
 import { SyncModule } from './modules/sync/sync.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 
@@ -48,6 +50,8 @@ import { RolesGuard } from './guards/roles.guard';
  *  - {@link ComplaintsModule}  client complaint log + status lifecycle (M4, Req 15)
  *  - {@link MediaModule}    GCS upload + bounded-TTL signed URLs (M2, Req 21)
  *  - {@link SyncModule}     offline batch sync: idempotent dedupe + version conflict (M2, Req 16)
+ *  - {@link DashboardModule}  operational KPIs + today schedule + alert strip + Laundry Pulse (M6, Req 17)
+ *  - {@link AnalyticsModule}  incremental daily rollups + reports + CSV/PDF export (M6, Req 18)
  *
  * Two RBAC enforcement points are registered globally in the request lifecycle
  * (design "Request Lifecycle and Layering"): {@link JwtAuthGuard} authenticates
@@ -78,6 +82,8 @@ import { RolesGuard } from './guards/roles.guard';
     ComplaintsModule,
     MediaModule,
     SyncModule,
+    DashboardModule,
+    AnalyticsModule,
   ],
   providers: [
     // Order matters: authenticate (JwtAuthGuard) before authorizing (RolesGuard).

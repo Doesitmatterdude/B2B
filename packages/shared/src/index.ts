@@ -36,3 +36,5 @@ export * from './schemas/complaint.schema';
 export * from './schemas/packing-slip.schema';
 export * from './schemas/rate-card.schema';
 export * from './schemas/settings.schema';
+export * from './schemas/dashboard.schema';
+export * from './schemas/analytics.schema';

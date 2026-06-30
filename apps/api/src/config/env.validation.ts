@@ -22,6 +22,15 @@ export const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3000),
   CORS_ORIGINS: csv().default('http://localhost:5173'),
 
+  // ── Operator tenant (Req 18.2, 25.4) ─────────────────────────────────────────
+  // The scheduled analytics rollup iterates tenants (like the outbox relay). For
+  // this single-operator build the set is the seeded Operator Tenant; the default
+  // mirrors prisma/seed.ts so the rollup processor has a tenant to roll up.
+  OPERATOR_TENANT_ID: z
+    .string()
+    .uuid()
+    .default('00000000-0000-4000-8000-000000000001'),
+
   // ── Database (PostgreSQL 15) ─────────────────────────────────────────────────
   DATABASE_URL: z
     .string()

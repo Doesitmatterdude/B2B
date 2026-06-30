@@ -47,18 +47,24 @@ export interface EnqueueInput {
 // ── Pure rules (drain ordering + bounded retry) ──────────────────────────────
 
 /**
- * Ascending comparator by recorded UTC timestamp, with the stable enqueue time
- * as a deterministic tiebreak (Req 16.2). Pure so the ordering can be property
- * tested independently of IndexedDB.
+ * Ascending comparator by recorded UTC timestamp (Req 16.2), forming a
+ * CONSISTENT TOTAL ORDER: ties on `recordedAt` are broken by the stable enqueue
+ * time, and any remaining tie is broken by the unique entry `id`. Because the
+ * `id` is unique per queued entry, two DISTINCT entries never compare equal, so
+ * the comparator is antisymmetric (sign(cmp(a,b)) === -sign(cmp(b,a))) and
+ * transitive for all inputs — including equal timestamps. Pure, so the ordering
+ * can be property tested independently of IndexedDB.
  */
 export function compareByRecordedAt(
-  a: Pick<CountQueueEntry, 'recordedAt' | 'enqueuedAt'>,
-  b: Pick<CountQueueEntry, 'recordedAt' | 'enqueuedAt'>,
+  a: Pick<CountQueueEntry, 'id' | 'recordedAt' | 'enqueuedAt'>,
+  b: Pick<CountQueueEntry, 'id' | 'recordedAt' | 'enqueuedAt'>,
 ): number {
   if (a.recordedAt < b.recordedAt) return -1;
   if (a.recordedAt > b.recordedAt) return 1;
   if (a.enqueuedAt < b.enqueuedAt) return -1;
   if (a.enqueuedAt > b.enqueuedAt) return 1;
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
   return 0;
 }
 

@@ -11,6 +11,8 @@ export interface AppConfig {
   nodeEnv: Env['NODE_ENV'];
   port: number;
   corsOrigins: string[];
+  /** Operator Tenant id the scheduled analytics rollup iterates (Req 18.2, 25.4). */
+  operatorTenantId: string;
   database: {
     url: string;
   };
@@ -69,6 +71,7 @@ export const configuration = (): AppConfig => {
     nodeEnv: env.NODE_ENV,
     port: Number(env.API_PORT),
     corsOrigins: env.CORS_ORIGINS as unknown as string[],
+    operatorTenantId: env.OPERATOR_TENANT_ID,
     database: {
       url: env.DATABASE_URL,
     },

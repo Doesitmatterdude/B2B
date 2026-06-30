@@ -3,8 +3,10 @@ import { AdminLayout } from '@/app/AdminLayout';
 import { WorkerLayout } from '@/app/WorkerLayout';
 import { Placeholder } from '@/components/Placeholder';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { DashboardPage } from '@/features/admin/dashboard/DashboardPage';
 import { InvestigationsPage } from '@/features/admin/investigations/InvestigationsPage';
 import { ComplaintsPage } from '@/features/admin/complaints/ComplaintsPage';
+import { ReportsPage } from '@/features/admin/analytics/ReportsPage';
 import { HistoryPage } from '@/features/worker/delivery-boy/history/HistoryPage';
 import { TodayPage } from '@/features/worker/delivery-boy/today/TodayPage';
 import { TaggingQueue } from '@/features/worker/tagger/TaggingQueue';
@@ -36,11 +38,12 @@ export function AppRoutes() {
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="dashboard" element={<Placeholder title="Dashboard" />} />
+          <Route path="dashboard" element={<DashboardPage />} />
           <Route path="clients" element={<Placeholder title="Clients" />} />
           <Route path="schedules" element={<Placeholder title="Schedules" />} />
           <Route path="investigations" element={<InvestigationsPage />} />
           <Route path="complaints" element={<ComplaintsPage />} />
+          <Route path="reports" element={<ReportsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Routes>

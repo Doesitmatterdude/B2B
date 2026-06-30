@@ -434,38 +434,38 @@ iterations. Tasks marked with `*` are optional test tasks. Shared PBT arbitrarie
 
 ### M6 — Dashboard + Analytics
 
-- [ ] 24. Implement operational dashboard
-  - [ ] 24.1 Implement dashboard service and page
+- [x] 24. Implement operational dashboard
+  - [x] 24.1 Implement dashboard service and page
     - Create `apps/api/src/modules/dashboard/` (`module`, `controller`, `service`): `GET /dashboard` KPI cards (Active Clients, Today Pickups, Today Deliveries, Orders In Progress, Outstanding Dues, Missing Items This Month) + today schedule + alert strip
     - Build `DashboardPage.tsx` with TanStack Query background refetch for auto-refresh
     - _Requirements: 17.1, 17.2, 17.3, 17.4_
 
-  - [ ] 24.2 Implement Laundry Pulse live ticker
+  - [x] 24.2 Implement Laundry Pulse live ticker
     - Add live activity ticker component fed by recent operational events on the dashboard
     - _Requirements: 17.3, 17.4_
 
-  - [ ]* 24.3 Write unit tests for KPI computations
+  - [x]* 24.3 Write unit tests for KPI computations
     - Verify each KPI math against fixture data
     - _Requirements: 17.1_
 
-- [ ] 25. Implement analytics and reporting
-  - [ ] 25.1 Implement incremental scheduled daily rollup job
+- [x] 25. Implement analytics and reporting
+  - [x] 25.1 Implement incremental scheduled daily rollup job
     - Create `apps/api/src/modules/analytics/rollup.processor.ts` (registered as a **repeatable** BullMQ job via `jobs/scheduler.ts`) + `analytics.service.ts`: process only the delta since the last watermark, implemented with hand-written raw SQL via Prisma `$queryRaw`, writing `AnalyticsDailyRollup` (clothesWashed, missingItems, discrepancies, avgTatSeconds, metrics)
     - _Requirements: 18.2, 25.4_
 
-  - [ ] 25.2 Implement report endpoints and charts
+  - [x] 25.2 Implement report endpoints and charts
     - Create `analytics.controller.ts` `GET /reports/:type` for clothes washed, missing, discrepancies, worker performance, client growth, workload heatmap, TAT; build `ReportsPage.tsx` with Recharts (`components/charts`)
     - _Requirements: 18.1_
 
-  - [ ] 25.3 Implement CSV/PDF export
+  - [x] 25.3 Implement CSV/PDF export
     - Create `export.service.ts` + `GET /reports/:type/export?fmt=csv|pdf`
     - _Requirements: 18.3_
 
-  - [ ]* 25.4 Write unit tests for CSV export row content
+  - [x]* 25.4 Write unit tests for CSV export row content
     - Verify export rows match report data for a sample report
     - _Requirements: 18.3_
 
-- [ ] 26. M6 Checkpoint
+- [x] 26. M6 Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ### M7 — Hardening + Launch
