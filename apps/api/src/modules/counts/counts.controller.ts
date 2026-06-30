@@ -11,15 +11,21 @@ import {
   stage1SubmissionSchema,
   stage2SubmissionSchema,
   stage3SubmissionSchema,
+  stage4SubmissionSchema,
+  type DeliveryLotView,
   type PackerQueueItem,
   type PackingReconciliationView,
   type PackingSlip,
+  type PendingItemSummary,
+  type ResolvePendingResult,
   type Stage1Result,
   type Stage1Submission,
   type Stage2Result,
   type Stage2Submission,
   type Stage3Result,
   type Stage3Submission,
+  type Stage4Result,
+  type Stage4Submission,
   type TaggingLotView,
   type TaggingQueueItem,
 } from '@bls/shared';
@@ -30,6 +36,7 @@ import { PackingSlipService } from './packing-slip.service';
 import { Stage1PickupService } from './stage1-pickup.service';
 import { Stage2TaggingService } from './stage2-tagging.service';
 import { Stage3PackingService } from './stage3-packing.service';
+import { Stage4DeliveryService } from './stage4-delivery.service';
 
 /**
  * Counts controller (design API Design rows for `counts`). Thin by design — it
@@ -47,6 +54,7 @@ export class CountsController {
     private readonly stage1: Stage1PickupService,
     private readonly stage2: Stage2TaggingService,
     private readonly stage3: Stage3PackingService,
+    private readonly stage4: Stage4DeliveryService,
     private readonly packingSlip: PackingSlipService,
   ) {}
 
@@ -131,5 +139,49 @@ export class CountsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ): Promise<PackingSlip> {
     return this.packingSlip.generate(principal, id);
+  }
+
+  /** GET /lots/:id/delivery — read-only Stage 3 reference view (Req 11.1). */
+  @Get('lots/:id/delivery')
+  @Roles('DELIVERY_BOY')
+  deliveryView(
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<DeliveryLotView> {
+    return this.stage4.view(principal, id);
+  }
+
+  /** POST /lots/:id/stage4 — record a Stage 4 delivery count (Req 11.*). */
+  @Post('lots/:id/stage4')
+  @Roles('DELIVERY_BOY')
+  @HttpCode(201)
+  stage4Delivery(
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodValidationPipe(stage4SubmissionSchema)) body: Stage4Submission,
+  ): Promise<Stage4Result> {
+    return this.stage4.submit(principal, id, body);
+  }
+
+  /** GET /lots/:id/pending — list pending Missing/Deferred items (Req 11.6). */
+  @Get('lots/:id/pending')
+  @Roles('ADMIN', 'DELIVERY_BOY')
+  pendingItems(
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<PendingItemSummary[]> {
+    return this.stage4.listPending(principal, id);
+  }
+
+  /** POST /lots/:id/pending/:pendingId/resolve — resolve a pending item (Req 11.7). */
+  @Post('lots/:id/pending/:pendingId/resolve')
+  @Roles('ADMIN', 'DELIVERY_BOY')
+  @HttpCode(200)
+  resolvePending(
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('pendingId', new ParseUUIDPipe()) pendingId: string,
+  ): Promise<ResolvePendingResult> {
+    return this.stage4.resolvePending(principal, id, pendingId);
   }
 }

@@ -222,15 +222,21 @@ export const pendingLineSchema = countLineSchema.extend({
 });
 
 /**
- * Stage 4 delivery submission (Requirements 11.*, 16.1). Requires GPS + client
- * signature; carries an idempotency key and base `version` token for offline sync.
+ * Stage 4 delivery submission (Requirements 11.*, 16.1). Carries an idempotency
+ * key and a base `version` token for offline sync.
+ *
+ * `gps` and `signatureMediaId` are modelled as nullish here so the server can
+ * reject a submission that omits either with the precise `GPS_REQUIRED` /
+ * `SIGNATURE_REQUIRED` error while RETAINING the entered count values (Req 11.3)
+ * — mirroring the Stage 1 pickup schema — rather than failing generic schema
+ * validation. The web delivery flow still blocks submit until both are captured.
  */
 export const stage4SubmissionSchema = z.object({
   baseVersion: versionToken,
   idempotencyKey,
   recordedAt: z.string().datetime(),
-  gps: geoPoint, // required (Requirement 11.2, 11.3)
-  signatureMediaId: uuid, // required (Requirement 11.2, 11.3)
+  gps: geoPoint.nullish(), // server enforces GPS_REQUIRED (Req 11.3)
+  signatureMediaId: uuid.nullish(), // server enforces SIGNATURE_REQUIRED (Req 11.3)
   lines: z.array(countLineWithQtySchema).min(1),
   pendingItems: z.array(pendingLineSchema).default([]),
 });
@@ -320,6 +326,55 @@ export function unclassifiedDifferenceKeys(
     }
   }
   return unclassified;
+}
+
+
+/** A classified shortfall entry (PendingItem) carrying its kind + quantity. */
+export interface ShortfallClassification {
+  itemTypeId: string;
+  bagId?: string | null;
+  quantity: number;
+}
+
+/**
+ * Stage 4 shortfall-classification rule (Requirement 11.4): every per-item line
+ * whose recorded Stage 4 quantity is BELOW its Stage 3 reference is a shortfall
+ * that MUST be fully classified (as Missing or Deferred) for the same
+ * `(itemTypeId, bagId)` cell — the sum of classified quantities for the cell
+ * must equal the cell's shortfall `max(reference - stage4, 0)`. Returns the cell
+ * keys whose shortfall is NOT exactly classified (under-, over-, or un-classified),
+ * including any classification that references a cell with no shortfall. Empty ⇒
+ * valid.
+ *
+ * Pure and shared so the delivery UI can pre-flag unclassified shortfalls and the
+ * server can reject them identically (design Property 14, Req 11.4).
+ */
+export function unclassifiedShortfallKeys(
+  lines: readonly ClassifiableLine[],
+  referenceByCell: Readonly<Record<string, number>>,
+  classifications: readonly ShortfallClassification[],
+): string[] {
+  const classifiedByCell = new Map<string, number>();
+  for (const c of classifications) {
+    const key = countCellKey(c.itemTypeId, c.bagId);
+    classifiedByCell.set(key, (classifiedByCell.get(key) ?? 0) + c.quantity);
+  }
+
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const line of lines) {
+    const key = countCellKey(line.itemTypeId, line.bagId);
+    seen.add(key);
+    const reference = referenceByCell[key] ?? 0;
+    const shortfall = Math.max(reference - line.quantity, 0);
+    const classified = classifiedByCell.get(key) ?? 0;
+    if (classified !== shortfall) result.push(key);
+  }
+  // A classification for a cell with no matching shortfall line is invalid too.
+  for (const key of classifiedByCell.keys()) {
+    if (!seen.has(key)) result.push(key);
+  }
+  return result;
 }
 
 
@@ -421,3 +476,93 @@ export const stage3ResultSchema = z.object({
   deduped: z.boolean(),
 });
 export type Stage3Result = z.infer<typeof stage3ResultSchema>;
+
+
+
+// ── Stage 4 delivery: reference view, result, and pending items ───────────────
+
+/**
+ * One row of the Delivery_Boy's delivery-count view (Req 11.1): the read-only
+ * Stage 3 reference quantity pre-filled per item alongside its identity, so the
+ * worker counts returned items against what was packed out.
+ */
+export const deliveryReferenceItemSchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  /** Read-only Stage 3 reference pre-fill (Req 11.1). */
+  stage3Reference: z.number().int().min(0),
+});
+export type DeliveryReferenceItem = z.infer<typeof deliveryReferenceItemSchema>;
+
+/** The Delivery_Boy's delivery-count view for a single lot (Req 11.1). */
+export const deliveryLotViewSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  version: versionToken,
+  deliveredPending: z.boolean(),
+  items: z.array(deliveryReferenceItemSchema),
+});
+export type DeliveryLotView = z.infer<typeof deliveryLotViewSchema>;
+
+/** A per-item Stage 4 roll-up line returned with a delivered lot. */
+export const stage4ItemSummarySchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  stage4Count: z.number().int().min(0),
+});
+export type Stage4ItemSummary = z.infer<typeof stage4ItemSummarySchema>;
+
+/**
+ * A pending (Missing or Deferred) item recorded after a Stage 4 shortfall
+ * (Req 11.4, 11.6). The lot stays DELIVERED-with-pending until every such item
+ * is resolved (Req 11.7).
+ */
+export const pendingItemSummarySchema = z.object({
+  pendingItemId: uuid,
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  kind: PendingKind,
+  quantity: z.number().int().min(1),
+  resolved: z.boolean(),
+});
+export type PendingItemSummary = z.infer<typeof pendingItemSummarySchema>;
+
+/**
+ * Result of an accepted (or idempotently replayed) Stage 4 submission. When every
+ * per-item Stage 4 count equals its Stage 3 reference the lot transitions to
+ * DELIVERED (Req 11.5); when one or more items are classified Missing/Deferred the
+ * lot is DELIVERED with `deliveredPending` set (DELIVERED-with-pending — Req 11.6)
+ * and the listed `pendingItems` block COMPLETED until resolved (Req 11.7, 13.5).
+ */
+export const stage4ResultSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  version: versionToken,
+  deliveredPending: z.boolean(),
+  grandTotal: z.number().int().min(0),
+  items: z.array(stage4ItemSummarySchema),
+  pendingItems: z.array(pendingItemSummarySchema),
+  /** True when this response replayed an already-applied submission. */
+  deduped: z.boolean(),
+});
+export type Stage4Result = z.infer<typeof stage4ResultSchema>;
+
+/**
+ * Result of resolving a pending item (Req 11.7). When the resolved item was the
+ * last outstanding Missing/Deferred item on a DELIVERED-with-pending lot, the lot
+ * transitions to COMPLETED (`completed = true`) and `deliveredPending` clears.
+ */
+export const resolvePendingResultSchema = z.object({
+  lotId: uuid,
+  status: LotStatus,
+  deliveredPending: z.boolean(),
+  version: versionToken,
+  pendingItems: z.array(pendingItemSummarySchema),
+  /** True when this resolution drove the lot to COMPLETED (Req 11.7). */
+  completed: z.boolean(),
+});
+export type ResolvePendingResult = z.infer<typeof resolvePendingResultSchema>;

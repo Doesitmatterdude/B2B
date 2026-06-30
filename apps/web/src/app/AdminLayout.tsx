@@ -7,6 +7,8 @@ const NAV = [
   { to: '/admin/dashboard', label: 'Dashboard' },
   { to: '/admin/clients', label: 'Clients' },
   { to: '/admin/schedules', label: 'Schedules' },
+  { to: '/admin/investigations', label: 'Investigations' },
+  { to: '/admin/complaints', label: 'Complaints' },
 ];
 
 /**

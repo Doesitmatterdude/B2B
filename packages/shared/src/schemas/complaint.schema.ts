@@ -3,8 +3,8 @@ import { ComplaintType, ComplaintStatus } from '../enums';
 import { uuid } from './common';
 
 /**
- * Complaint schemas (Requirement 15). Stub skeleton for M0; lifecycle lands in
- * M4 (task 22.2).
+ * Complaint schemas (Requirement 15). Shared by the API (DTO validation) and the
+ * web admin portal (form resolvers + list rendering).
  */
 
 /** Log a complaint on behalf of a client (Requirement 15.1). */
@@ -22,3 +22,16 @@ export const complaintStatusChangeSchema = z.object({
 export type ComplaintStatusChange = z.infer<
   typeof complaintStatusChangeSchema
 >;
+
+/** A persisted Complaint as returned to the Admin portal (Req 15.1, 15.3). */
+export const complaintSchema = z.object({
+  id: uuid,
+  clientId: uuid,
+  type: ComplaintType,
+  status: ComplaintStatus,
+  detail: z.string().nullable(),
+  actingAdminId: uuid.nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type Complaint = z.infer<typeof complaintSchema>;

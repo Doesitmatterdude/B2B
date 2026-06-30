@@ -6,6 +6,7 @@ import { PackingSlipService } from './packing-slip.service';
 import { Stage1PickupService } from './stage1-pickup.service';
 import { Stage2TaggingService } from './stage2-tagging.service';
 import { Stage3PackingService } from './stage3-packing.service';
+import { Stage4DeliveryService } from './stage4-delivery.service';
 
 /**
  * Counts module (Req 8-12). Wires the counts controller and the stage services
@@ -28,6 +29,7 @@ import { Stage3PackingService } from './stage3-packing.service';
     Stage1PickupService,
     Stage2TaggingService,
     Stage3PackingService,
+    Stage4DeliveryService,
     PackingSlipService,
     CountEntriesService,
   ],
@@ -36,6 +38,7 @@ import { Stage3PackingService } from './stage3-packing.service';
     Stage1PickupService,
     Stage2TaggingService,
     Stage3PackingService,
+    Stage4DeliveryService,
     PackingSlipService,
   ],
 })

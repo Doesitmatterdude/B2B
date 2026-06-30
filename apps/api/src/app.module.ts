@@ -17,6 +17,8 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { CountsModule } from './modules/counts/counts.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { LotsModule } from './modules/lots/lots.module';
+import { InvestigationsModule } from './modules/investigations/investigations.module';
+import { ComplaintsModule } from './modules/complaints/complaints.module';
 import { MediaModule } from './modules/media/media.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -42,6 +44,8 @@ import { RolesGuard } from './guards/roles.guard';
  *  - {@link CountsModule}   Stage 1 pickup + Stage 2 tagging + Stage 3 packing + CountEntry roll-up (M2/M3, Req 8/9/10/12.6)
  *  - {@link ReconciliationModule}  three-way reconciliation + threshold investigation (M3, Req 10.3-10.6)
  *  - {@link LotsModule}     wash-pipeline lifecycle transitions + status board (M3, Req 13)
+ *  - {@link InvestigationsModule}  shortfall investigation case lifecycle (M4, Req 14)
+ *  - {@link ComplaintsModule}  client complaint log + status lifecycle (M4, Req 15)
  *  - {@link MediaModule}    GCS upload + bounded-TTL signed URLs (M2, Req 21)
  *  - {@link SyncModule}     offline batch sync: idempotent dedupe + version conflict (M2, Req 16)
  *
@@ -70,6 +74,8 @@ import { RolesGuard } from './guards/roles.guard';
     CountsModule,
     ReconciliationModule,
     LotsModule,
+    InvestigationsModule,
+    ComplaintsModule,
     MediaModule,
     SyncModule,
   ],

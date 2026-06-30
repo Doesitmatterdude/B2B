@@ -31,7 +31,7 @@ import { LotsService } from './lots.service';
  * Postgres RLS scopes every read/write to the tenant + client.
  */
 @Controller('lots')
-@Roles('ADMIN', 'TAGGER', 'PACKER')
+@Roles('ADMIN', 'TAGGER', 'PACKER', 'DELIVERY_BOY')
 export class LotsController {
   constructor(private readonly lots: LotsService) {}
 

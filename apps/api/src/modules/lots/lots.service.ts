@@ -15,13 +15,14 @@ import { AppException } from '../../common/errors/error-codes';
 import { ContextService } from '../../prisma/context.service';
 import type { AuthPrincipal } from '../auth/auth-user.lookup';
 import { TenancyService } from '../tenancy/tenancy.service';
-import { assertForwardByOne } from './lot-lifecycle.machine';
+import { assertForwardByOne, isBackward, isForwardByOne } from './lot-lifecycle.machine';
 
 /** Roles permitted to perform forward ops lifecycle transitions (task 18.2). */
 const OPS_TRANSITION_ROLES: ReadonlySet<Role> = new Set<Role>([
   'ADMIN',
   'TAGGER',
   'PACKER',
+  'DELIVERY_BOY',
 ]);
 
 /** Lot shape selected for a transition. */
@@ -31,22 +32,20 @@ const LOT_TRANSITION_SELECT = {
   status: true,
   blocked: true,
   version: true,
+  deliveredPending: true,
 } satisfies Prisma.LotSelect;
 
 /**
- * Lots service (Requirement 13). Provides the wash-pipeline transitions and the
- * Kanban board listing introduced with task 18.2:
+ * Lots service (Requirement 13). Provides the full lot lifecycle management:
  *
  *  - {@link transition} advances a lot by EXACTLY ONE status (forward-by-one —
- *    Req 13.1, 13.2), rejecting an advance while the lot is `blocked` by an
- *    unacknowledged discrepancy (Req 12.3), and appends a `LotStatusHistory`
- *    row (from, to, acting user, UTC) on every accepted transition (Req 13.6).
+ *    Req 13.1, 13.2), supports Admin-only backward override with a 10-500 char
+ *    reason logged to the AuditLog (Req 13.3, 13.4), rejects COMPLETED while
+ *    DELIVERED-with-pending has unresolved items (Req 13.5), and appends a
+ *    `LotStatusHistory` row (from, to, acting user, UTC) on every accepted
+ *    transition (Req 13.6).
  *  - {@link board} lists lots in a given status for the WASHED → DRYING →
  *    IRONED Kanban (Req 13.1).
- *
- * This is the focused version; task 21.3 extends {@link transition} with the
- * Admin-only backward override (reason + audit) and DELIVERED-with-pending
- * gating without changing the forward-by-one contract.
  */
 @Injectable()
 export class LotsService {
@@ -87,21 +86,23 @@ export class LotsService {
     });
   }
 
-  /** Advance a lot forward by exactly one status (Req 13.1, 13.2, 13.6). */
+  /**
+   * Transition a lot's lifecycle status (Req 13.1-13.6). Supports:
+   *  - Forward-by-one (Req 13.1, 13.2) for plant roles + Admin + Delivery Boy.
+   *  - Admin-only backward override requiring a reason 10-500 chars (Req 13.3,
+   *    13.4), recorded in the AuditLog.
+   *  - DELIVERED-with-pending blocks COMPLETED until all pending items are
+   *    resolved (Req 13.5).
+   *  - Discrepancy-block prevents forward advancement (Req 12.3).
+   *  - Appends LotStatusHistory (from, to, user, UTC) on every accepted
+   *    transition — forward or backward (Req 13.6).
+   */
   async transition(
     principal: AuthPrincipal | undefined,
     lotId: string,
     input: LotTransition,
   ): Promise<LotTransitionResult> {
     const ctx = this.tenancy.resolveContext(principal);
-
-    // Focused role gate: forward ops transitions are for plant roles + Admin.
-    if (!OPS_TRANSITION_ROLES.has(ctx.role)) {
-      throw new AppException('FORBIDDEN_ROLE', {
-        detail: `Role ${ctx.role} may not transition lot lifecycle status.`,
-      });
-    }
-
     const userId = (principal as AuthPrincipal).userId;
 
     return this.context.runInContext(ctx, async (tx) => {
@@ -122,24 +123,80 @@ export class LotsService {
         });
       }
 
-      // Req 12.3: a lot blocked by an unacknowledged discrepancy may not advance
-      // its lifecycle status until an Admin acknowledges the alert (task 19.4).
-      if (lot.blocked) {
-        throw new AppException('DISCREPANCY_BLOCK', {
-          detail:
-            'This lot has an unacknowledged discrepancy; it cannot advance until an Admin acknowledges it.',
-        });
+      const backward = isBackward(lot.status, input.targetStatus);
+
+      if (backward) {
+        // Req 13.4: only Admin may perform a backward override.
+        if (ctx.role !== 'ADMIN') {
+          throw new AppException('FORBIDDEN_ROLE', {
+            detail: 'Only Admin may perform a backward status override.',
+          });
+        }
+        // Req 13.3: backward override requires a reason of 10-500 characters.
+        if (
+          !input.overrideReason ||
+          input.overrideReason.length < 10 ||
+          input.overrideReason.length > 500
+        ) {
+          throw new AppException('VALIDATION_FAILED', {
+            detail:
+              'A backward override requires a reason of 10 to 500 characters.',
+            errors: {
+              overrideReason: ['Must be 10 to 500 characters'],
+            },
+          });
+        }
+      } else {
+        // Forward transition: role gate — plant roles + Admin + Delivery Boy.
+        if (!OPS_TRANSITION_ROLES.has(ctx.role)) {
+          throw new AppException('FORBIDDEN_ROLE', {
+            detail: `Role ${ctx.role} may not transition lot lifecycle status.`,
+          });
+        }
+
+        // Req 12.3: a lot blocked by an unacknowledged discrepancy may not
+        // advance its lifecycle status.
+        if (lot.blocked) {
+          throw new AppException('DISCREPANCY_BLOCK', {
+            detail:
+              'This lot has an unacknowledged discrepancy; it cannot advance until an Admin acknowledges it.',
+          });
+        }
+
+        // Req 13.5: DELIVERED-with-pending blocks transition to COMPLETED until
+        // all pending items are resolved.
+        if (
+          input.targetStatus === 'COMPLETED' &&
+          lot.deliveredPending
+        ) {
+          const unresolvedCount = await tx.pendingItem.count({
+            where: { lotId: lot.id, resolved: false, deletedAt: null },
+          });
+          if (unresolvedCount > 0) {
+            throw new AppException('INVALID_TRANSITION', {
+              detail:
+                'Cannot transition to COMPLETED while unresolved pending items remain.',
+              errors: {
+                targetStatus: [
+                  'Resolve all Missing/Deferred items before completing',
+                ],
+              },
+            });
+          }
+        }
+
+        // Req 13.1, 13.2: only a forward-by-one advance is permitted.
+        assertForwardByOne(lot.status, input.targetStatus);
       }
 
-      // Req 13.1, 13.2: only a forward-by-one advance is permitted here.
-      assertForwardByOne(lot.status, input.targetStatus);
-
+      // Perform the status update + version bump.
       await tx.lot.update({
         where: { id: lot.id },
         data: { status: input.targetStatus, version: { increment: 1 } },
       });
 
-      // Req 13.6: append a status-history row on every accepted transition.
+      // Req 13.6: append a status-history row on every accepted transition
+      // (forward AND backward).
       await tx.lotStatusHistory.create({
         data: {
           tenantId: ctx.tenantId,
@@ -148,8 +205,27 @@ export class LotsService {
           fromStatus: lot.status,
           toStatus: input.targetStatus,
           actingUserId: userId,
+          ...(backward ? { overrideReason: input.overrideReason } : {}),
         },
       });
+
+      // Req 13.3: backward override is recorded in the Audit_Log.
+      if (backward) {
+        await tx.auditLog.create({
+          data: {
+            tenantId: ctx.tenantId,
+            actingUserId: userId,
+            action: 'OVERRIDE',
+            entity: 'Lot',
+            entityId: lot.id,
+            metadata: {
+              fromStatus: lot.status,
+              toStatus: input.targetStatus,
+              reason: input.overrideReason,
+            },
+          },
+        });
+      }
 
       return lotTransitionResultSchema.parse({
         lotId: lot.id,

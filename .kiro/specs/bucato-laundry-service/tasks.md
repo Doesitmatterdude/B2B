@@ -385,51 +385,51 @@ iterations. Tasks marked with `*` are optional test tasks. Shared PBT arbitrarie
 
 ### M4 — Stage 4 + Investigations
 
-- [ ] 21. Implement Stage 4 delivery and lot lifecycle
-  - [ ] 21.1 Implement Stage 4 delivery count service
+- [x] 21. Implement Stage 4 delivery and lot lifecycle
+  - [x] 21.1 Implement Stage 4 delivery count service
     - Create `apps/api/src/modules/counts/stage4-delivery.service.ts`: pre-fill read-only Stage 3 reference, require GPS + client signature, classify each shortfall item Missing/Deferred; persist as `CountEntry` rows with roll-up; create `DeliveryCountFlow.tsx`
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
 
-  - [ ] 21.2 Implement delivery lifecycle and pending-items tracker
+  - [x] 21.2 Implement delivery lifecycle and pending-items tracker
     - DELIVERED when all match; DELIVERED-with-pending when Missing/Deferred; create/resolve `PendingItem`; COMPLETED only when all resolved
     - _Requirements: 11.5, 11.6, 11.7, 13.5_
 
-  - [ ] 21.3 Implement lot lifecycle state machine and transitions
+  - [x] 21.3 Implement lot lifecycle state machine and transitions
     - Create `apps/api/src/modules/lots/lot-lifecycle.machine.ts` + `lots.service.ts`/`lots.controller.ts`: `POST /lots/:id/transition`; forward by exactly one; Admin-only backward override with 10-500 char reason logged to audit; append `LotStatusHistory` (from, to, user, UTC) on every accepted transition
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.6_
 
-  - [ ]* 21.4 Write property test for delivery-pending lifecycle
+  - [x]* 21.4 Write property test for delivery-pending lifecycle
     - **Property 14: Delivery-pending lifecycle**
     - **Validates: Requirements 11.4, 11.6, 11.7, 13.5**
 
-  - [ ]* 21.5 Write property test for forward lot transition by exactly one status
+  - [x]* 21.5 Write property test for forward lot transition by exactly one status
     - **Property 12: Forward lot transition by exactly one status**
     - **Validates: Requirements 13.1, 13.2**
 
-  - [ ]* 21.6 Write property test for status history append on transition
+  - [x]* 21.6 Write property test for status history append on transition
     - **Property 13: Status history append on transition**
     - **Validates: Requirements 13.6**
 
-- [ ] 22. Implement Investigations and Complaints
-  - [ ] 22.1 Implement investigations case lifecycle
+- [x] 22. Implement Investigations and Complaints
+  - [x] 22.1 Implement investigations case lifecycle
     - Create `apps/api/src/modules/investigations/` (`module`, `controller`, `service`, `investigation.machine.ts`): `POST /investigations`, `PATCH /investigations/:id/status`; record lot/client/item/shortfall(>=1)/origin stage/responsible worker; legal transitions only (Open->Investigating, Investigating->Recovered|Compensation, Recovered|Compensation->Closed); append `InvestigationEvent` (from,to,admin,note<=1000,UTC); Admin-only
     - Define `investigation.schema.ts`; build `InvestigationsPage.tsx`
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
 
-  - [ ] 22.2 Implement complaints management
+  - [x] 22.2 Implement complaints management
     - Create `apps/api/src/modules/complaints/` (`module`, `controller`, `service`): `POST /complaints`, `PATCH /complaints/:id/status`; type enum + status Open/In Progress/Resolved with acting admin + UTC timestamp
     - Define `complaint.schema.ts`; build `ComplaintsPage.tsx`
     - _Requirements: 15.1, 15.2, 15.3_
 
-  - [ ]* 22.3 Write property test for investigation transition legality
+  - [x]* 22.3 Write property test for investigation transition legality
     - **Property 15: Investigation transition legality**
     - **Validates: Requirements 14.2, 14.4, 14.5**
 
-  - [ ]* 22.4 Write unit tests for complaint type/status constraints
+  - [x]* 22.4 Write unit tests for complaint type/status constraints
     - Valid type enum; status transitions persisted with admin + timestamp
     - _Requirements: 15.1, 15.2, 15.3_
 
-- [ ] 23. M4 Checkpoint
+- [x] 23. M4 Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ### M6 — Dashboard + Analytics

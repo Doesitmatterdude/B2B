@@ -31,6 +31,17 @@ export function isForwardByOne(from: LotStatus, to: LotStatus): boolean {
 }
 
 /**
+ * Is `to` strictly EARLIER than `from` in the lifecycle order (a backward move)?
+ * A backward transition is Admin-only and requires an override reason recorded
+ * to the Audit_Log (Req 13.3, 13.4) — see {@link LotsService.transition}.
+ */
+export function isBackward(from: LotStatus, to: LotStatus): boolean {
+  const fromIndex = lotStatusIndex(from);
+  const toIndex = lotStatusIndex(to);
+  return fromIndex >= 0 && toIndex >= 0 && toIndex < fromIndex;
+}
+
+/**
  * Assert that advancing `from` → `to` is a legal forward-by-one transition,
  * throwing the design's `INVALID_TRANSITION` (409) otherwise (Req 13.1, 13.2).
  * A skip-ahead or any non-forward target is rejected and the caller retains the
