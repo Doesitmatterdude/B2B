@@ -15,6 +15,8 @@ import { BagsModule } from './modules/bags/bags.module';
 import { RateCardsModule } from './modules/rate-cards/rate-cards.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { CountsModule } from './modules/counts/counts.module';
+import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
+import { LotsModule } from './modules/lots/lots.module';
 import { MediaModule } from './modules/media/media.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -37,7 +39,9 @@ import { RolesGuard } from './guards/roles.guard';
  *  - {@link BagsModule}     Bag assignment + tag uniqueness + totals (M1, Req 7)
  *  - {@link RateCardsModule}  Rate-card persistence, no invoicing (M1, Req 23)
  *  - {@link SettingsModule}  Tenant/per-client settings + resolution (M1, Req 10.6/21)
- *  - {@link CountsModule}   Stage 1 pickup + reusable CountEntry roll-up (M2, Req 8/12.6)
+ *  - {@link CountsModule}   Stage 1 pickup + Stage 2 tagging + Stage 3 packing + CountEntry roll-up (M2/M3, Req 8/9/10/12.6)
+ *  - {@link ReconciliationModule}  three-way reconciliation + threshold investigation (M3, Req 10.3-10.6)
+ *  - {@link LotsModule}     wash-pipeline lifecycle transitions + status board (M3, Req 13)
  *  - {@link MediaModule}    GCS upload + bounded-TTL signed URLs (M2, Req 21)
  *  - {@link SyncModule}     offline batch sync: idempotent dedupe + version conflict (M2, Req 16)
  *
@@ -64,6 +68,8 @@ import { RolesGuard } from './guards/roles.guard';
     RateCardsModule,
     SettingsModule,
     CountsModule,
+    ReconciliationModule,
+    LotsModule,
     MediaModule,
     SyncModule,
   ],

@@ -1,0 +1,428 @@
+import { randomUUID } from 'node:crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import type { Prisma } from '@prisma/client';
+import {
+  ContextService,
+  type RequestContext,
+} from '../../src/prisma/context.service';
+import type { AuthPrincipal } from '../../src/modules/auth/auth-user.lookup';
+import { RbacService } from '../../src/modules/rbac/rbac.service';
+import { TenancyService } from '../../src/modules/tenancy/tenancy.service';
+import { CountEntriesService } from '../../src/modules/counts/count-entries.service';
+import { Stage2TaggingService } from '../../src/modules/counts/stage2-tagging.service';
+import { OutboxService } from '../../src/modules/outbox/outbox.service';
+import { LotsService } from '../../src/modules/lots/lots.service';
+
+/**
+ * In-memory harness for the Stage 2 tagging + lot-transition property/unit tests
+ * (Properties 10, 11).
+ *
+ * It exercises the REAL {@link Stage2TaggingService}, {@link LotsService},
+ * {@link CountEntriesService}, {@link OutboxService}, {@link TenancyService},
+ * and {@link RbacService} wired with a real {@link EventEmitter2}; only the
+ * persistence boundary is replaced by a deterministic in-memory store that
+ * models tenant-scoped reads/writes (as Postgres RLS would). This mirrors the
+ * existing `stage1-mem.ts` approach so the workflow rules are validated against
+ * the actual services, not a re-implementation.
+ */
+
+interface LotRow {
+  id: string;
+  tenantId: string;
+  clientId: string;
+  status: string;
+  blocked: boolean;
+  version: number;
+  stage1At: Date | null;
+  deletedAt: Date | null;
+}
+interface LotItemRow {
+  id: string;
+  tenantId: string;
+  clientId: string;
+  lotId: string;
+  bagId: string | null;
+  itemTypeId: string;
+  stage1Count: number;
+  stage2Count: number | null;
+  version: number;
+  deletedAt: Date | null;
+}
+interface CountEntryRow {
+  id: string;
+  tenantId: string;
+  clientId: string;
+  lotItemId: string;
+  stage: string;
+  quantity: number;
+  idempotencyKey: string;
+  supersededById: string | null;
+}
+interface DiscrepancyRow {
+  id: string;
+  tenantId: string;
+  lotId: string;
+  itemTypeId: string;
+  stage: string;
+  kind: string;
+  quantity: number;
+}
+interface DefectRow {
+  id: string;
+  tenantId: string;
+  lotId: string;
+  itemTypeId: string;
+  kind: string;
+  mediaFileId: string;
+}
+interface HistoryRow {
+  id: string;
+  tenantId: string;
+  lotId: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actingUserId: string;
+}
+interface OutboxRow {
+  id: string;
+  tenantId: string;
+  type: string;
+  status: string;
+}
+
+class UniqueViolation extends Error {
+  readonly code = 'P2002';
+  constructor(target: string) {
+    super(`Unique constraint failed on the fields: (${target})`);
+    this.name = 'PrismaClientKnownRequestError';
+  }
+}
+
+export class Stage2MemDb {
+  readonly lots: LotRow[] = [];
+  readonly lotItems: LotItemRow[] = [];
+  readonly countEntries: CountEntryRow[] = [];
+  readonly discrepancies: DiscrepancyRow[] = [];
+  readonly defects: DefectRow[] = [];
+  readonly history: HistoryRow[] = [];
+  readonly outbox: OutboxRow[] = [];
+
+  asContextService(): ContextService {
+    const runInContext = <T>(
+      ctx: RequestContext,
+      fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    ): Promise<T> => fn(this.txForTenant(ctx.tenantId));
+    return { runInContext } as unknown as ContextService;
+  }
+
+  /**
+   * Seed a lot with `itemCount` items. When `stage1Complete` is true the items
+   * carry their Stage 1 expected counts AND non-superseded STAGE_1 count entries
+   * (so the workflow machine treats Stage 1 as complete); otherwise no Stage 1
+   * entries exist (Stage 1 incomplete — used by the stage-order property).
+   */
+  seedLot(opts: {
+    tenantId: string;
+    clientId: string;
+    status?: string;
+    blocked?: boolean;
+    version?: number;
+    items: { itemTypeId: string; bagId: string | null; stage1: number }[];
+    stage1Complete?: boolean;
+  }): string {
+    const lotId = randomUUID();
+    this.lots.push({
+      id: lotId,
+      tenantId: opts.tenantId,
+      clientId: opts.clientId,
+      status: opts.status ?? 'COLLECTED',
+      blocked: opts.blocked ?? false,
+      version: opts.version ?? 0,
+      stage1At: new Date(),
+      deletedAt: null,
+    });
+    for (const item of opts.items) {
+      const lotItemId = randomUUID();
+      this.lotItems.push({
+        id: lotItemId,
+        tenantId: opts.tenantId,
+        clientId: opts.clientId,
+        lotId,
+        bagId: item.bagId,
+        itemTypeId: item.itemTypeId,
+        stage1Count: item.stage1,
+        stage2Count: null,
+        version: 0,
+        deletedAt: null,
+      });
+      if (opts.stage1Complete ?? true) {
+        this.countEntries.push({
+          id: randomUUID(),
+          tenantId: opts.tenantId,
+          clientId: opts.clientId,
+          lotItemId,
+          stage: 'STAGE_1',
+          quantity: item.stage1,
+          idempotencyKey: randomUUID(),
+          supersededById: null,
+        });
+      }
+    }
+    return lotId;
+  }
+
+  /** Directly clear a lot's discrepancy block, simulating an Admin ack (Req 12.5). */
+  acknowledge(lotId: string): void {
+    const lot = this.lots.find((l) => l.id === lotId);
+    if (lot) lot.blocked = false;
+  }
+
+  lotById(lotId: string): LotRow | undefined {
+    return this.lots.find((l) => l.id === lotId);
+  }
+
+  private itemsFor(lotId: string, tenantId: string) {
+    return this.lotItems.filter(
+      (i) => i.lotId === lotId && i.tenantId === tenantId && i.deletedAt === null,
+    );
+  }
+
+  private lotPayload(row: LotRow) {
+    return {
+      id: row.id,
+      clientId: row.clientId,
+      status: row.status,
+      blocked: row.blocked,
+      version: row.version,
+      stage1At: row.stage1At,
+      items: this.itemsFor(row.id, row.tenantId).map((i) => ({
+        id: i.id,
+        itemTypeId: i.itemTypeId,
+        bagId: i.bagId,
+        stage1Count: i.stage1Count,
+        stage2Count: i.stage2Count,
+      })),
+    };
+  }
+
+  private txForTenant(tenantId: string): Prisma.TransactionClient {
+    const db = this;
+    const lot = {
+      async findUnique(args: { where: { id?: string } }) {
+        const row = db.lots.find(
+          (l) =>
+            l.tenantId === tenantId &&
+            l.deletedAt === null &&
+            l.id === args.where.id,
+        );
+        return row ? db.lotPayload(row) : null;
+      },
+      async findMany(args?: { where?: { status?: string } }) {
+        return db.lots
+          .filter(
+            (l) =>
+              l.tenantId === tenantId &&
+              l.deletedAt === null &&
+              (!args?.where?.status || l.status === args.where.status),
+          )
+          .map((l) => db.lotPayload(l));
+      },
+      async update(args: {
+        where: { id: string };
+        data: Record<string, unknown>;
+      }) {
+        const row = db.lots.find(
+          (l) => l.id === args.where.id && l.tenantId === tenantId,
+        );
+        if (!row) throw new Error('lot not found');
+        if (typeof args.data.status === 'string') row.status = args.data.status;
+        if (typeof args.data.blocked === 'boolean') row.blocked = args.data.blocked;
+        const v = args.data.version as { increment?: number } | undefined;
+        if (v?.increment) row.version += v.increment;
+        return { id: row.id };
+      },
+    };
+    const lotItem = {
+      async update(args: {
+        where: { id: string };
+        data: Record<string, unknown>;
+      }) {
+        const row = db.lotItems.find(
+          (i) => i.id === args.where.id && i.tenantId === tenantId,
+        );
+        if (!row) throw new Error('lotItem not found');
+        if (typeof args.data.stage2Count === 'number') {
+          row.stage2Count = args.data.stage2Count;
+        }
+        const v = args.data.version as { increment?: number } | undefined;
+        if (v?.increment) row.version += v.increment;
+        return { id: row.id };
+      },
+    };
+    const countEntry = {
+      async findFirst(args: {
+        where: {
+          idempotencyKey?: string;
+          lotItemId?: string;
+          stage?: string;
+          supersededById?: null;
+        };
+      }) {
+        const row = db.countEntries.find((e) => {
+          if (e.tenantId !== tenantId) return false;
+          if (args.where.idempotencyKey !== undefined) {
+            return e.idempotencyKey === args.where.idempotencyKey;
+          }
+          return (
+            e.lotItemId === args.where.lotItemId &&
+            e.stage === args.where.stage &&
+            e.supersededById === null
+          );
+        });
+        return row ? { id: row.id } : null;
+      },
+      async findMany(args: {
+        where: { lotItemId: { in: string[] }; supersededById: null };
+      }) {
+        const ids = new Set(args.where.lotItemId.in);
+        return db.countEntries
+          .filter(
+            (e) =>
+              e.tenantId === tenantId &&
+              ids.has(e.lotItemId) &&
+              e.supersededById === null,
+          )
+          .map((e) => ({ stage: e.stage }));
+      },
+      async create(args: { data: Record<string, unknown> }) {
+        const key = args.data.idempotencyKey as string;
+        if (
+          db.countEntries.some(
+            (e) => e.tenantId === tenantId && e.idempotencyKey === key,
+          )
+        ) {
+          throw new UniqueViolation('tenantId,idempotencyKey');
+        }
+        const row: CountEntryRow = {
+          id: args.data.id as string,
+          tenantId: args.data.tenantId as string,
+          clientId: args.data.clientId as string,
+          lotItemId: args.data.lotItemId as string,
+          stage: args.data.stage as string,
+          quantity: args.data.quantity as number,
+          idempotencyKey: key,
+          supersededById: null,
+        };
+        db.countEntries.push(row);
+        return { id: row.id };
+      },
+      async update(args: {
+        where: { id: string };
+        data: { supersededById: string };
+      }) {
+        const row = db.countEntries.find((e) => e.id === args.where.id);
+        if (row) row.supersededById = args.data.supersededById;
+        return { id: args.where.id };
+      },
+    };
+    const discrepancy = {
+      async create(args: { data: Record<string, unknown> }) {
+        const row: DiscrepancyRow = {
+          id: randomUUID(),
+          tenantId: args.data.tenantId as string,
+          lotId: args.data.lotId as string,
+          itemTypeId: args.data.itemTypeId as string,
+          stage: args.data.stage as string,
+          kind: args.data.kind as string,
+          quantity: args.data.quantity as number,
+        };
+        db.discrepancies.push(row);
+        return { id: row.id };
+      },
+    };
+    const defect = {
+      async create(args: { data: Record<string, unknown> }) {
+        const row: DefectRow = {
+          id: randomUUID(),
+          tenantId: args.data.tenantId as string,
+          lotId: args.data.lotId as string,
+          itemTypeId: args.data.itemTypeId as string,
+          kind: args.data.kind as string,
+          mediaFileId: args.data.mediaFileId as string,
+        };
+        db.defects.push(row);
+        return { id: row.id };
+      },
+    };
+    const lotStatusHistory = {
+      async create(args: { data: Record<string, unknown> }) {
+        const row: HistoryRow = {
+          id: randomUUID(),
+          tenantId: args.data.tenantId as string,
+          lotId: args.data.lotId as string,
+          fromStatus: (args.data.fromStatus as string) ?? null,
+          toStatus: args.data.toStatus as string,
+          actingUserId: args.data.actingUserId as string,
+        };
+        db.history.push(row);
+        return { id: row.id };
+      },
+    };
+    const outbox = {
+      async create(args: { data: Record<string, unknown>; select?: unknown }) {
+        const row: OutboxRow = {
+          id: randomUUID(),
+          tenantId: args.data.tenantId as string,
+          type: args.data.type as string,
+          status: (args.data.status as string) ?? 'PENDING',
+        };
+        db.outbox.push(row);
+        return { id: row.id };
+      },
+    };
+    return {
+      lot,
+      lotItem,
+      countEntry,
+      discrepancy,
+      defect,
+      lotStatusHistory,
+      outbox,
+    } as unknown as Prisma.TransactionClient;
+  }
+}
+
+/** Build the real Stage 2 + Lots services over a shared in-memory store. */
+export function buildStage2Harness(): {
+  stage2: Stage2TaggingService;
+  lots: LotsService;
+  db: Stage2MemDb;
+} {
+  const db = new Stage2MemDb();
+  const context = db.asContextService();
+  const tenancy = new TenancyService();
+  const rbac = new RbacService();
+  const stage2 = new Stage2TaggingService(
+    context,
+    tenancy,
+    rbac,
+    new CountEntriesService(),
+    new OutboxService(),
+    new EventEmitter2(),
+  );
+  const lots = new LotsService(context, tenancy);
+  return { stage2, lots, db };
+}
+
+/** A Tagger principal scoped to one client (Stage 2 worker — Req 2.4). */
+export function taggerPrincipal(
+  tenantId: string,
+  clientId: string,
+): AuthPrincipal {
+  return {
+    userId: randomUUID(),
+    tenantId,
+    role: 'TAGGER',
+    clientScope: [clientId],
+  };
+}

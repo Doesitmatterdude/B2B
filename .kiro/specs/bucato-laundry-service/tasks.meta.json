@@ -67,6 +67,26 @@
     "15.8 Write property test for bounded sync retry": {
       "status": "passed",
       "lastRunTimestamp": 1782808745630
+    },
+    "18.3 Write property test for stage-order enforcement": {
+      "status": "passed",
+      "lastRunTimestamp": 1782810703579
+    },
+    "18.4 Write property test for discrepancy block until acknowledgement": {
+      "status": "passed",
+      "lastRunTimestamp": 1782810707278
+    },
+    "19.5 Write property test for net shortfall and stage-interval attribution": {
+      "status": "passed",
+      "lastRunTimestamp": 1782811744918
+    },
+    "19.6 Write property test for threshold-triggered single investigation": {
+      "status": "passed",
+      "lastRunTimestamp": 1782811746487
+    },
+    "19.7 Write property test for packing-slip round-trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1782811746566
     }
   },
   "executionHistory": {}

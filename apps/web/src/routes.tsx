@@ -5,6 +5,9 @@ import { Placeholder } from '@/components/Placeholder';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { HistoryPage } from '@/features/worker/delivery-boy/history/HistoryPage';
 import { TodayPage } from '@/features/worker/delivery-boy/today/TodayPage';
+import { TaggingQueue } from '@/features/worker/tagger/TaggingQueue';
+import { PackerQueue } from '@/features/worker/packer/PackerQueue';
+import { WashBoard } from '@/features/worker/wash/WashBoard';
 import { useAuth } from '@/hooks/use-auth';
 
 /**
@@ -41,14 +44,23 @@ export function AppRoutes() {
   }
 
   // Worker roles (Delivery_Boy / Tagger / Packer) share the worker PWA shell.
+  const workerHome =
+    user.role === 'TAGGER'
+      ? '/worker/tagging'
+      : user.role === 'PACKER'
+        ? '/worker/packing'
+        : '/worker/today';
   return (
     <Routes>
       <Route path="/worker" element={<WorkerLayout />}>
-        <Route index element={<Navigate to="/worker/today" replace />} />
+        <Route index element={<Navigate to={workerHome} replace />} />
         <Route path="today" element={<TodayPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="tagging" element={<TaggingQueue />} />
+        <Route path="packing" element={<PackerQueue />} />
+        <Route path="wash" element={<WashBoard />} />
       </Route>
-      <Route path="*" element={<Navigate to="/worker/today" replace />} />
+      <Route path="*" element={<Navigate to={workerHome} replace />} />
     </Routes>
   );
 }

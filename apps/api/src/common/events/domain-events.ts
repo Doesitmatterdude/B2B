@@ -41,7 +41,10 @@ export interface DomainEventBase {
 
 /** Emitted after Stage 3 packing counts are persisted for a lot. */
 export class Stage3RecordedEvent implements DomainEventBase {
-  static readonly name = DomainEventName.STAGE3_RECORDED;
+  // NOTE: use `eventName` (NOT `name`) — a static `name` would shadow the
+  // non-writable `Function.name`, throwing a TypeError when this class is
+  // evaluated. `eventName` is the EventEmitter2 topic for this event.
+  static readonly eventName = DomainEventName.STAGE3_RECORDED;
 
   constructor(
     readonly tenantId: string,
@@ -58,7 +61,7 @@ export class Stage3RecordedEvent implements DomainEventBase {
  * Drives creation of exactly one Investigation and an Admin_Alert outbox write.
  */
 export class ShortfallDetectedEvent implements DomainEventBase {
-  static readonly name = DomainEventName.SHORTFALL_DETECTED;
+  static readonly eventName = DomainEventName.SHORTFALL_DETECTED;
 
   constructor(
     readonly tenantId: string,
@@ -72,7 +75,7 @@ export class ShortfallDetectedEvent implements DomainEventBase {
 
 /** Emitted when a discrepancy is recorded; triggers an Admin_Alert (Req 12.3). */
 export class DiscrepancyRecordedEvent implements DomainEventBase {
-  static readonly name = DomainEventName.DISCREPANCY_RECORDED;
+  static readonly eventName = DomainEventName.DISCREPANCY_RECORDED;
 
   constructor(
     readonly tenantId: string,

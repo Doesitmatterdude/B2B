@@ -11,6 +11,9 @@ export * from './enums';
 export * from './money';
 export * from './datetime';
 
+// Reconciliation math (three-way net shortfall + stage-interval attribution)
+export * from './reconciliation';
+
 // Presentation mappings
 export * from './client-type-color';
 

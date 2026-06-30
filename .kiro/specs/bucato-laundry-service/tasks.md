@@ -332,55 +332,55 @@ iterations. Tasks marked with `*` are optional test tasks. Shared PBT arbitrarie
 
 ### M3 — Plant (Tagger + Packer)
 
-- [ ] 18. Implement Tagger (Stage 2 + wash pipeline)
-  - [ ] 18.1 Implement Stage 2 tagging service and queue
+- [x] 18. Implement Tagger (Stage 2 + wash pipeline)
+  - [x] 18.1 Implement Stage 2 tagging service and queue
     - Create `apps/api/src/modules/counts/stage2-tagging.service.ts`: Tagger incoming queue (`status=COLLECTED`), expected (Stage 1) vs actual entry, mandatory discrepancy classification (Missing/Extra/Unknown/Found), defect flagging requiring classification + photo; persist Stage 2 as `CountEntry` rows with `LotItem` roll-up (per-bag where applicable), re-submission chaining via `supersededById`; transition to `TAGGED` only when no discrepancy, else hold `COLLECTED` + block
     - Create `TaggingQueue.tsx`, `TaggingCountFlow.tsx`; define `discrepancy.schema.ts`
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 12.6_
 
-  - [ ] 18.2 Implement wash pipeline transitions Kanban (WASHED/DRYING/IRONED)
+  - [x] 18.2 Implement wash pipeline transitions Kanban (WASHED/DRYING/IRONED)
     - Add ops transitions in lots controller/service + Kanban board UI for WASHED -> DRYING -> IRONED
     - _Requirements: 13.1_
 
-  - [ ]* 18.3 Write property test for stage-order enforcement
+  - [x]* 18.3 Write property test for stage-order enforcement
     - **Property 10: Stage-order enforcement** — submission for a stage whose predecessor is incomplete is rejected, nothing persisted, prior stage named
     - **Validates: Requirements 12.1, 12.2**
 
-  - [ ]* 18.4 Write property test for discrepancy block until acknowledgement
+  - [x]* 18.4 Write property test for discrepancy block until acknowledgement
     - **Property 11: Discrepancy block until acknowledgement** — next-stage rejected until Admin acknowledges
     - **Validates: Requirements 12.3, 12.4, 12.5**
 
-- [ ] 19. Implement Packer (Stage 3 + reconciliation + packing slip)
-  - [ ] 19.1 Implement Packer queue with hotel fast-track ordering
+- [x] 19. Implement Packer (Stage 3 + reconciliation + packing slip)
+  - [x] 19.1 Implement Packer queue with hotel fast-track ordering
     - `GET /lots?status=IRONED` ordered Hotel-first then others, each by earliest `stage1At`; create `PackerQueue.tsx`
     - _Requirements: 10.1_
 
-  - [ ] 19.2 Implement Stage 3 packing, three-way reconciliation, attribution, auto-investigation
+  - [x] 19.2 Implement Stage 3 packing, three-way reconciliation, attribution, auto-investigation
     - Create `apps/api/src/modules/counts/stage3-packing.service.ts` + `modules/reconciliation/reconciliation.service.ts`: side-by-side S1/S2/S3, net shortfall `max(s1-s3,0)`, interval attribution `max(s1-s2,0)` / `max(s2-s3,0)`, per-bag shortfall; read `Shortfall_Threshold` from `Setting` (per-client override -> tenant default); emit `ShortfallDetected` domain event that drives creation of exactly one Investigation when lot net shortfall exceeds the threshold; require reason + note(<=500) + photo on missing/damaged; transition to `PACKED`
     - Create `PackingCountFlow.tsx`
     - _Requirements: 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9_
 
-  - [ ] 19.3 Implement packing slip generate/parse round-trip
+  - [x] 19.3 Implement packing slip generate/parse round-trip
     - Create `apps/api/src/modules/counts/packing-slip.service.ts` + `packing-slip.schema.ts`: `GET /lots/:id/packing-slip` including every LotItem + Stage 3 quantity; provide parser inverse of generator
     - _Requirements: 10A.1, 10A.2_
 
-  - [ ] 19.4 Implement discrepancy block and Admin acknowledge
+  - [x] 19.4 Implement discrepancy block and Admin acknowledge
     - `POST /lots/:id/ack-discrepancy` clears `blocked`; raise Admin_Alert (via outbox) within 5s on discrepancy recording; reject next stage while blocked
     - _Requirements: 12.3, 12.4, 12.5_
 
-  - [ ]* 19.5 Write property test for net shortfall and stage-interval attribution
+  - [x]* 19.5 Write property test for net shortfall and stage-interval attribution
     - **Property 8: Net shortfall and stage-interval attribution**
     - **Validates: Requirements 10.3, 10.4**
 
-  - [ ]* 19.6 Write property test for threshold-triggered single investigation
+  - [x]* 19.6 Write property test for threshold-triggered single investigation
     - **Property 9: Threshold-triggered single investigation** — exactly one Investigation iff net shortfall exceeds the configured Shortfall_Threshold
     - **Validates: Requirements 10.6**
 
-  - [ ]* 19.7 Write property test for packing-slip round-trip
+  - [x]* 19.7 Write property test for packing-slip round-trip
     - **Property 3: Packing-slip round-trip** — parse(generate(lot)) equals source Stage 3 quantities, all items present
     - **Validates: Requirements 10A.1, 10A.2**
 
-- [ ] 20. M3 Checkpoint
+- [x] 20. M3 Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ### M4 — Stage 4 + Investigations

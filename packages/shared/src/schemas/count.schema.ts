@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  ClientType,
   DiscrepancyKind,
   DefectKind,
   LotStatus,
@@ -106,6 +107,12 @@ export const defectLineSchema = countLineSchema.extend({
 /**
  * Stage 2 tagging submission (Requirements 9.*). Carries a base `version` token
  * for optimistic-concurrency conflict detection on the target lot (Req 16.7).
+ *
+ * Each line is matched to the lot's existing `LotItem` (created at Stage 1) by
+ * its `(itemTypeId, bagId)` pair; `quantity` is the Tagger's recount. Any
+ * per-item difference from the Stage 1 expected value MUST be covered by a
+ * `discrepancies` entry classified Missing/Extra/Unknown/Found (Req 9.3), and
+ * every `defects` entry MUST carry a DefectKind + an attached photo (Req 9.4).
  */
 export const stage2SubmissionSchema = z.object({
   baseVersion: versionToken,
@@ -117,16 +124,93 @@ export const stage2SubmissionSchema = z.object({
 });
 export type Stage2Submission = z.infer<typeof stage2SubmissionSchema>;
 
+/** A per-item Stage 2 roll-up line returned with a tagged lot. */
+export const stage2ItemSummarySchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  stage2Count: z.number().int().min(0),
+});
+export type Stage2ItemSummary = z.infer<typeof stage2ItemSummarySchema>;
+
+/**
+ * Result of an accepted (or idempotently replayed) Stage 2 submission. When no
+ * discrepancy is recorded the lot advances to TAGGED (Req 9.5); when a
+ * discrepancy is recorded the lot stays COLLECTED + `blocked` and the TAGGED
+ * transition is withheld until Admin acknowledgement (Req 9.7, 12.3).
+ */
+export const stage2ResultSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  version: versionToken,
+  grandTotal: z.number().int().min(0),
+  items: z.array(stage2ItemSummarySchema),
+  /** True when one or more classified discrepancies were recorded. */
+  hasDiscrepancy: z.boolean(),
+  /** True when this response replayed an already-applied submission. */
+  deduped: z.boolean(),
+});
+export type Stage2Result = z.infer<typeof stage2ResultSchema>;
+
+/**
+ * One row of the Tagger's expected-vs-actual view for a lot (Req 9.2): the
+ * Stage 1 `expected` value alongside the (possibly null) recorded Stage 2 count.
+ */
+export const taggingExpectedItemSchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  expected: z.number().int().min(0),
+  stage2Count: z.number().int().min(0).nullable(),
+});
+export type TaggingExpectedItem = z.infer<typeof taggingExpectedItemSchema>;
+
+/** The Tagger tagging-count view for a single lot (Req 9.2, 9.6). */
+export const taggingLotViewSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  version: versionToken,
+  items: z.array(taggingExpectedItemSchema),
+});
+export type TaggingLotView = z.infer<typeof taggingLotViewSchema>;
+
+/** A row in the Tagger incoming queue — lots awaiting tagging (Req 9.1). */
+export const taggingQueueItemSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  stage1At: z.string().datetime().nullable(),
+  itemCount: z.number().int().min(0),
+});
+export type TaggingQueueItem = z.infer<typeof taggingQueueItemSchema>;
+
+/**
+ * A classified missing/extra flag recorded at Stage 3. Unlike the Stage 2
+ * discrepancy line, a Stage 3 flag carries a `photoMediaId` and a `note` because
+ * Req 10.7/10.8 require a reason + note (<=500) + at least one photo when a
+ * Packer flags an item Missing or damaged. Both are modelled optional here so
+ * the server can reject a flag missing either field with field-level detail
+ * (VALIDATION_FAILED) rather than a generic schema failure.
+ */
+export const stage3DiscrepancyLineSchema = discrepancyLineSchema.extend({
+  photoMediaId: uuid.optional(),
+});
+export type Stage3DiscrepancyLine = z.infer<typeof stage3DiscrepancyLineSchema>;
+
 /**
  * Stage 3 packing submission (Requirements 10.*). Missing/damaged flags require
- * a reason + photo (Requirement 10.7, 10.8).
+ * a reason + note + photo (Requirement 10.7, 10.8) — enforced at the service
+ * boundary so entered values are retained on rejection.
  */
 export const stage3SubmissionSchema = z.object({
   baseVersion: versionToken,
   idempotencyKey,
   recordedAt: z.string().datetime(),
   lines: z.array(countLineWithQtySchema).min(1),
-  discrepancies: z.array(discrepancyLineSchema).default([]),
+  discrepancies: z.array(stage3DiscrepancyLineSchema).default([]),
   defects: z.array(defectLineSchema).default([]),
 });
 export type Stage3Submission = z.infer<typeof stage3SubmissionSchema>;
@@ -186,3 +270,154 @@ export function isValidStage1Quantity(value: number): boolean {
     value <= STAGE1_MAX_QUANTITY
   );
 }
+
+// ── Stage 2 tagging classification helpers (shared by server + UI + PBT) ──────
+
+/** Stable key for a per-item (and per-bag) count cell across stages. */
+export function countCellKey(
+  itemTypeId: string,
+  bagId: string | null | undefined,
+): string {
+  return bagId ? `${itemTypeId}__${bagId}` : itemTypeId;
+}
+
+/** A minimal per-item line carrying its identity + recorded quantity. */
+export interface ClassifiableLine {
+  itemTypeId: string;
+  bagId?: string | null;
+  quantity: number;
+}
+
+/** A minimal classified-difference entry (Discrepancy) for coverage checks. */
+export interface ClassificationEntry {
+  itemTypeId: string;
+  bagId?: string | null;
+}
+
+/**
+ * Stage 2 difference-classification rule (Requirement 9.3): every per-item line
+ * whose recorded Stage 2 quantity differs from its Stage 1 `expected` value MUST
+ * be covered by a classified discrepancy entry for the same `(itemTypeId, bagId)`
+ * cell. Returns the cell keys of any UNCLASSIFIED differences (empty ⇒ valid).
+ *
+ * Pure and shared so the Tagger UI can pre-flag unclassified differences and the
+ * server can reject them identically (design Property 10 neighbourhood, Req 9.3).
+ */
+export function unclassifiedDifferenceKeys(
+  lines: readonly ClassifiableLine[],
+  expectedByCell: Readonly<Record<string, number>>,
+  classifications: readonly ClassificationEntry[],
+): string[] {
+  const classified = new Set(
+    classifications.map((c) => countCellKey(c.itemTypeId, c.bagId)),
+  );
+  const unclassified: string[] = [];
+  for (const line of lines) {
+    const key = countCellKey(line.itemTypeId, line.bagId);
+    const expected = expectedByCell[key] ?? 0;
+    if (line.quantity !== expected && !classified.has(key)) {
+      unclassified.push(key);
+    }
+  }
+  return unclassified;
+}
+
+
+// ── Stage 3 packing: Packer queue, reconciliation view, and result ────────────
+
+/**
+ * A row in the Packer queue (Req 10.1): lots with status IRONED, ordered with
+ * Hotel-client lots first and all other clients after, each group by earliest
+ * Stage 1 timestamp. `clientType` powers the Hotel-first grouping in the UI.
+ */
+export const packerQueueItemSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  clientType: ClientType,
+  status: LotStatus,
+  blocked: z.boolean(),
+  stage1At: z.string().datetime().nullable(),
+  itemCount: z.number().int().min(0),
+});
+export type PackerQueueItem = z.infer<typeof packerQueueItemSchema>;
+
+/**
+ * One row of the Packer's three-way reconciliation view (Req 10.2, 10.3, 10.4):
+ * Stage 1/2/3 counts side by side with the per-item net shortfall and the two
+ * stage-interval attribution quantities.
+ */
+export const reconciliationItemSchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  stage1: z.number().int().min(0),
+  stage2: z.number().int().min(0),
+  stage3: z.number().int().min(0),
+  netShortfall: z.number().int().min(0),
+  pickupToTagging: z.number().int().min(0),
+  taggingToPacking: z.number().int().min(0),
+});
+export type ReconciliationItem = z.infer<typeof reconciliationItemSchema>;
+
+/** Per-bag net-shortfall roll-up for Hostel/PG lots with active bags (Req 10.5). */
+export const reconciliationBagShortfallSchema = z.object({
+  bagId: uuid,
+  netShortfall: z.number().int().min(0),
+});
+export type ReconciliationBagShortfall = z.infer<
+  typeof reconciliationBagShortfallSchema
+>;
+
+/**
+ * The Packer's reconciliation view for a single lot (Req 10.2-10.6): per-item
+ * side-by-side counts + net shortfall + attribution, the lot totals, the per-bag
+ * roll-up, and the resolved Shortfall_Threshold with whether the lot net
+ * shortfall currently exceeds it (would auto-create an Investigation).
+ */
+export const packingReconciliationViewSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  version: versionToken,
+  items: z.array(reconciliationItemSchema),
+  lotNetShortfall: z.number().int().min(0),
+  pickupToTaggingTotal: z.number().int().min(0),
+  taggingToPackingTotal: z.number().int().min(0),
+  perBag: z.array(reconciliationBagShortfallSchema),
+  shortfallThreshold: z.number().int().min(0),
+  exceedsThreshold: z.boolean(),
+});
+export type PackingReconciliationView = z.infer<
+  typeof packingReconciliationViewSchema
+>;
+
+/** A per-item Stage 3 roll-up line returned with a packed lot. */
+export const stage3ItemSummarySchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  stage3Count: z.number().int().min(0),
+});
+export type Stage3ItemSummary = z.infer<typeof stage3ItemSummarySchema>;
+
+/**
+ * Result of an accepted (or idempotently replayed) Stage 3 submission. When no
+ * discrepancy is recorded the lot advances IRONED -> PACKED (Req 10.9); when a
+ * discrepancy is recorded the lot is `blocked` and the PACKED transition is
+ * withheld until Admin acknowledgement (Req 12.3). `netShortfall` is the lot net
+ * shortfall and `investigationCreated` reports whether the threshold rule
+ * auto-created an Investigation (Req 10.6).
+ */
+export const stage3ResultSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  blocked: z.boolean(),
+  version: versionToken,
+  grandTotal: z.number().int().min(0),
+  items: z.array(stage3ItemSummarySchema),
+  netShortfall: z.number().int().min(0),
+  hasDiscrepancy: z.boolean(),
+  investigationCreated: z.boolean(),
+  deduped: z.boolean(),
+});
+export type Stage3Result = z.infer<typeof stage3ResultSchema>;
