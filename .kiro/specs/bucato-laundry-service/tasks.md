@@ -256,78 +256,78 @@ iterations. Tasks marked with `*` are optional test tasks. Shared PBT arbitrarie
 
 ### M2 — Delivery Boy Field App
 
-- [ ] 13. Build worker PWA shell and today route
-  - [ ] 13.1 Scaffold React PWA shell with role-aware routing
+- [x] 13. Build worker PWA shell and today route
+  - [x] 13.1 Scaffold React PWA shell with role-aware routing
     - Create `apps/web` Vite app: `main.tsx`, `App.tsx`, `routes.tsx`, `vite.config.ts` (PWA plugin), `manifest.webmanifest`, `theme-provider.tsx`, `tokens.css`
     - Add `lib/api-client.ts` (cookie-based auth refresh + CSRF header + Idempotency-Key header), `lib/query-client.ts`, `stores/auth.store.ts` (access token in memory only), `hooks/use-auth.ts`, `use-online-status.ts`, `use-geolocation.ts`, `use-idempotency-key.ts`
     - _Requirements: 1.6, 1.13, 24.4_
 
-  - [ ] 13.2 Build today route and client cards
+  - [x] 13.2 Build today route and client cards
     - Create `features/worker/delivery-boy` today view with client cards: tap-to-call and Google Maps deep link
     - _Requirements: 5.3, 8.1_
 
-- [ ] 14. Implement Stage 1 pickup count
-  - [ ] 14.1 Implement Stage 1 pickup service, CountEntry source-of-truth, and lot creation
+- [x] 14. Implement Stage 1 pickup count
+  - [x] 14.1 Implement Stage 1 pickup service, CountEntry source-of-truth, and lot creation
     - Create `apps/api/src/modules/counts/stage1-pickup.service.ts` + `count-entries.service.ts` (+ `counts.module`, `counts.controller`): `POST /lots/stage1`
     - Persist counts as normalized `CountEntry` rows (source of truth) and roll up `LotItem.stageNCount`; require client signature; capture GPS lat/lng + UTC timestamp; per-item count input per configured column (per-bag for Hostel/PG with active bags); validate integer 0-9,999; create Lot `COLLECTED`; dedupe by `(tenantId, idempotencyKey)`
     - Define `count.schema.ts` (stage 1-4 payloads + idempotencyKey + base version)
     - _Requirements: 8.1, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 12.6_
 
-  - [ ] 14.2 Build pickup capture UI (count grid, signature, photo)
+  - [x] 14.2 Build pickup capture UI (count grid, signature, photo)
     - Create `components/count-grid` (live grand total within 1s), `components/signature-pad`, `components/photo-capture`; assemble `PickupCountFlow.tsx`
     - _Requirements: 8.2, 8.4, 8.6, 8.7_
 
-  - [ ] 14.3 Implement media module (GCS upload + signed URL)
+  - [x] 14.3 Implement media module (GCS upload + signed URL)
     - Create `apps/api/src/modules/media/` (`module`, `controller`, `service`): `POST /media/upload-url` (resumable signed upload URL), `POST /media`, `GET /media/:id/url`; private bucket, time-limited signed URLs; persist `MediaFile` references
     - _Requirements: 21.1, 21.2_
 
-  - [ ]* 14.4 Write property test for grand-total equals sum of counts
+  - [x]* 14.4 Write property test for grand-total equals sum of counts
     - **Property 6: Grand-total equals sum of item (and bag) counts**
     - **Validates: Requirements 8.2, 8.7**
 
-  - [ ]* 14.5 Write property test for per-item count range validation
+  - [x]* 14.5 Write property test for per-item count range validation
     - **Property 7: Per-item count range validation** — accepted iff integer 0-9,999; otherwise rejected, invalid field flagged, others retained
     - **Validates: Requirements 8.8**
 
-- [ ] 15. Implement offline queues and synchronization
-  - [ ] 15.1 Implement IndexedDB offline storage layer with base version capture
+- [x] 15. Implement offline queues and synchronization
+  - [x] 15.1 Implement IndexedDB offline storage layer with base version capture
     - Create `apps/web/src/offline/db.ts` with four stores (`countQueue`, `mediaQueue`, `drafts`, `cache`), `queue-repo.ts` (enqueue/dequeue, retry counter max 5, capture base `version` token per entry), `conflict.ts`, `stores/sync.store.ts`, `components/sync-indicator`
     - _Requirements: 16.1, 16.6, 16.7_
 
-  - [ ] 15.2 Implement Workbox background sync and ordered count-data drain
+  - [x] 15.2 Implement Workbox background sync and ordered count-data drain
     - Create `pwa/service-worker.ts`, `pwa/sync-queue.ts`, `pwa/register-sw.ts`: drain `countQueue` in ascending UTC timestamp order, begin within 30s of reconnect
     - _Requirements: 16.2_
 
-  - [ ] 15.3 Implement separate resumable media-upload queue
+  - [x] 15.3 Implement separate resumable media-upload queue
     - Create `apps/web/src/offline/media-queue.ts` uploading photos/signatures directly to GCS via **resumable signed upload URLs**, independent of the count-data queue so a failed/large media upload never blocks count sync; count entries reference media by id
     - _Requirements: 16.9, 21.1_
 
-  - [ ] 15.4 Implement server sync endpoint (idempotent dedupe / version-conflict / conflict / retry)
+  - [x] 15.4 Implement server sync endpoint (idempotent dedupe / version-conflict / conflict / retry)
     - Create `apps/api/src/modules/sync/` (`module`, `controller`, `service`): `POST /sync` upsert by `(tenantId, idempotencyKey)`; compare captured base `version` to server `version` and return 409 `SYNC_VERSION_CONFLICT` on mismatch (retain server state, bump version on success); return 201 apply / 200 replay / 409 `SYNC_CONFLICT` / 5xx transient
     - _Requirements: 16.3, 16.4, 16.5, 16.6, 16.7, 16.8_
 
-  - [ ]* 15.5 Write property test for offline-sync idempotence
+  - [x]* 15.5 Write property test for offline-sync idempotence
     - **Property 2: Offline-sync idempotence** — applying an entry any number of times yields exactly one record and identical final state
     - **Validates: Requirements 8.9, 16.3, 16.4**
 
-  - [ ]* 15.6 Write property test for sync queue ordering
+  - [x]* 15.6 Write property test for sync queue ordering
     - **Property 26: Sync queue ordering** — entries processed in ascending recorded UTC timestamp order
     - **Validates: Requirements 16.2**
 
-  - [ ]* 15.7 Write property test for optimistic-concurrency conflict detection
+  - [x]* 15.7 Write property test for optimistic-concurrency conflict detection
     - **Property 27: Optimistic-concurrency conflict detection** — base version != server version is rejected as a conflict with server state retained; matching base version applies and increments the version token
     - **Validates: Requirements 16.7, 16.8**
 
-  - [ ]* 15.8 Write property test for bounded sync retry
+  - [x]* 15.8 Write property test for bounded sync retry
     - **Property 28: Bounded sync retry** — at most 5 retries with same key then FAILED; conflict rejected with server state retained
     - **Validates: Requirements 16.5, 16.6**
 
-- [ ] 16. Implement pickup history
-  - [ ] 16.1 Build pickup history view
+- [x] 16. Implement pickup history
+  - [x] 16.1 Build pickup history view
     - Create worker pickup history listing synced/pending/failed Stage 1 entries from cache + server
     - _Requirements: 8.5, 16.6_
 
-- [ ] 17. M2 Checkpoint
+- [x] 17. M2 Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ### M3 — Plant (Tagger + Packer)

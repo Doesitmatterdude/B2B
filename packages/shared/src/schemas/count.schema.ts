@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   DiscrepancyKind,
   DefectKind,
+  LotStatus,
   PendingKind,
 } from '../enums';
 import {
@@ -13,10 +14,15 @@ import {
 
 /**
  * Count payload schemas for the four-stage workflow (Requirements 8-12, 16).
- * Stub skeleton for M0 — the syncable Stage 1 / Stage 4 payloads carry an
- * `idempotencyKey` and a base `version` token (Requirements 16.3, 16.7). Stage 1
- * per-item counts additionally cap at 9,999 (Requirement 8.8).
+ * The syncable Stage 1 / Stage 4 payloads carry an `idempotencyKey` and a base
+ * `version` token (Requirements 16.3, 16.7). Stage 1 per-item counts additionally
+ * cap at 9,999 (Requirement 8.8).
  */
+
+/** Inclusive upper bound for a Stage 1 per-item count (Requirement 8.8). */
+export const STAGE1_MAX_QUANTITY = 9_999;
+/** Inclusive lower bound for any per-item count (Requirements 7.5, 8.8). */
+export const COUNT_MIN_QUANTITY = 0;
 
 /** A single per-item line within a count submission. */
 export const countLineSchema = z.object({
@@ -27,7 +33,7 @@ export const countLineSchema = z.object({
 
 /** Stage 1 per-item line: integer 0..9,999 (Requirement 8.8). */
 export const stage1LineSchema = countLineSchema.extend({
-  quantity: z.number().int().min(0).max(9_999),
+  quantity: z.number().int().min(COUNT_MIN_QUANTITY).max(STAGE1_MAX_QUANTITY),
 });
 
 /** Generic per-item line: integer 0..999,999 (Requirement 7.5). */
@@ -36,19 +42,52 @@ export const countLineWithQtySchema = countLineSchema.extend({
 });
 
 /**
- * Stage 1 pickup submission (Requirements 8.*, 16.1). Requires a client digital
- * signature and GPS; carries an idempotency key for offline-safe creation.
+ * Stage 1 pickup submission (Requirements 8.*, 16.1). Captures GPS + a client
+ * digital signature and carries an idempotency key for offline-safe creation
+ * (Req 8.9, 16.1).
+ *
+ * `signatureMediaId` is modelled as nullish here so the server can reject a
+ * submission that omits it with the precise `SIGNATURE_REQUIRED` error while
+ * RETAINING the entered count values (Req 8.4) — rather than failing generic
+ * schema validation. The web pickup flow still blocks submit until a signature
+ * is captured.
  */
 export const stage1SubmissionSchema = z.object({
   clientId: uuid,
   idempotencyKey,
   recordedAt: z.string().datetime(), // UTC ISO-8601 (Requirement 8.3)
   gps: geoPoint,
-  signatureMediaId: uuid, // required (Requirement 8.4)
+  signatureMediaId: uuid.nullish(), // server enforces SIGNATURE_REQUIRED (Req 8.4)
   photoMediaId: uuid.nullish(), // optional pickup photo (Requirement 8.6)
   lines: z.array(stage1LineSchema).min(1),
 });
 export type Stage1Submission = z.infer<typeof stage1SubmissionSchema>;
+
+/** A per-item Stage 1 roll-up line returned with a created lot. */
+export const lotItemSummarySchema = z.object({
+  itemTypeId: uuid,
+  bagId: uuid.nullable(),
+  stage1Count: z.number().int().min(0),
+});
+export type LotItemSummary = z.infer<typeof lotItemSummarySchema>;
+
+/**
+ * The result of an accepted (or idempotently replayed) Stage 1 submission: the
+ * created Lot with its status, optimistic-concurrency version token, per-item
+ * roll-up, and computed grand total (Req 8.2, 8.5, 8.9).
+ */
+export const stage1ResultSchema = z.object({
+  lotId: uuid,
+  clientId: uuid,
+  status: LotStatus,
+  version: versionToken,
+  stage1At: z.string().datetime().nullable(),
+  grandTotal: z.number().int().min(0),
+  items: z.array(lotItemSummarySchema),
+  /** True when this response replayed an existing lot for the idempotency key. */
+  deduped: z.boolean(),
+});
+export type Stage1Result = z.infer<typeof stage1ResultSchema>;
 
 /** A classified difference recorded at Stage 2 (Requirement 9.3). */
 export const discrepancyLineSchema = countLineSchema.extend({
@@ -112,3 +151,38 @@ export const stage4SubmissionSchema = z.object({
   pendingItems: z.array(pendingLineSchema).default([]),
 });
 export type Stage4Submission = z.infer<typeof stage4SubmissionSchema>;
+
+
+// ── Pure count helpers (shared by the web count grid + server + PBT) ──────────
+
+/** A minimal per-item count line: just the quantity matters for the total. */
+export interface CountQuantityLine {
+  quantity: number;
+}
+
+/**
+ * Grand total of a set of per-item count lines (Requirement 8.2, 8.7): the
+ * arithmetic sum of every per-item quantity ACROSS ALL bags. Bag-grouped inputs
+ * are ordinary lines carrying a `bagId`, so a single sum over all lines yields
+ * the grand total whether or not the client uses bags (design Property 6).
+ *
+ * Pure and side-effect free so the web count grid (live total within 1s — Req
+ * 8.2), the server, and the property test all share one definition.
+ */
+export function countLinesGrandTotal(lines: readonly CountQuantityLine[]): number {
+  return lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0);
+}
+
+/**
+ * Is `value` an acceptable Stage 1 per-item count (Requirement 8.8)? True iff it
+ * is an integer in the inclusive range 0..9,999. Any other value (negative,
+ * non-integer, or above the cap) is rejected (design Property 7).
+ */
+export function isValidStage1Quantity(value: number): boolean {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= COUNT_MIN_QUANTITY &&
+    value <= STAGE1_MAX_QUANTITY
+  );
+}

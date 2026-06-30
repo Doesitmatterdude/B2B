@@ -1,0 +1,19 @@
+{
+  "name": "Bucato Laundry Service",
+  "short_name": "Bucato",
+  "description": "Bucato Laundry Service worker field app and admin portal",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

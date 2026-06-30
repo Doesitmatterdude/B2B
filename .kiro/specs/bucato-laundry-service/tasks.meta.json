@@ -43,6 +43,30 @@
     "10.4 Write property test for bag totals aggregation": {
       "status": "passed",
       "lastRunTimestamp": 1782787463217
+    },
+    "14.4 Write property test for grand-total equals sum of counts": {
+      "status": "passed",
+      "lastRunTimestamp": 1782790087174
+    },
+    "14.5 Write property test for per-item count range validation": {
+      "status": "passed",
+      "lastRunTimestamp": 1782790089090
+    },
+    "15.5 Write property test for offline-sync idempotence": {
+      "status": "passed",
+      "lastRunTimestamp": 1782808736396
+    },
+    "15.6 Write property test for sync queue ordering": {
+      "status": "passed",
+      "lastRunTimestamp": 1782808739113
+    },
+    "15.7 Write property test for optimistic-concurrency conflict detection": {
+      "status": "passed",
+      "lastRunTimestamp": 1782808742252
+    },
+    "15.8 Write property test for bounded sync retry": {
+      "status": "passed",
+      "lastRunTimestamp": 1782808745630
     }
   },
   "executionHistory": {}

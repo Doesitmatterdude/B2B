@@ -14,6 +14,9 @@ import { SchedulesModule } from './modules/schedules/schedules.module';
 import { BagsModule } from './modules/bags/bags.module';
 import { RateCardsModule } from './modules/rate-cards/rate-cards.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { CountsModule } from './modules/counts/counts.module';
+import { MediaModule } from './modules/media/media.module';
+import { SyncModule } from './modules/sync/sync.module';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 
@@ -34,6 +37,9 @@ import { RolesGuard } from './guards/roles.guard';
  *  - {@link BagsModule}     Bag assignment + tag uniqueness + totals (M1, Req 7)
  *  - {@link RateCardsModule}  Rate-card persistence, no invoicing (M1, Req 23)
  *  - {@link SettingsModule}  Tenant/per-client settings + resolution (M1, Req 10.6/21)
+ *  - {@link CountsModule}   Stage 1 pickup + reusable CountEntry roll-up (M2, Req 8/12.6)
+ *  - {@link MediaModule}    GCS upload + bounded-TTL signed URLs (M2, Req 21)
+ *  - {@link SyncModule}     offline batch sync: idempotent dedupe + version conflict (M2, Req 16)
  *
  * Two RBAC enforcement points are registered globally in the request lifecycle
  * (design "Request Lifecycle and Layering"): {@link JwtAuthGuard} authenticates
@@ -57,6 +63,9 @@ import { RolesGuard } from './guards/roles.guard';
     BagsModule,
     RateCardsModule,
     SettingsModule,
+    CountsModule,
+    MediaModule,
+    SyncModule,
   ],
   providers: [
     // Order matters: authenticate (JwtAuthGuard) before authorizing (RolesGuard).

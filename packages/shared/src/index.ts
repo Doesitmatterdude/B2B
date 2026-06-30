@@ -24,6 +24,8 @@ export * from './schemas/schedule.schema';
 export * from './schemas/item-type.schema';
 export * from './schemas/bag.schema';
 export * from './schemas/count.schema';
+export * from './schemas/sync.schema';
+export * from './schemas/media.schema';
 export * from './schemas/lot.schema';
 export * from './schemas/discrepancy.schema';
 export * from './schemas/investigation.schema';
