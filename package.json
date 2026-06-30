@@ -1,0 +1,30 @@
+{
+  "name": "bucato-laundry-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bucato Laundry Service Management System (BLS) - B2B laundry operations platform",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=8"
+  },
+  "packageManager": "pnpm@9.1.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm -r --parallel dev",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:unit": "pnpm -r test:unit",
+    "test:integration": "pnpm --filter @bls/api test:integration",
+    "test:pbt": "pnpm --filter @bls/api test:pbt",
+    "test:e2e": "pnpm --filter @bls/web test:e2e",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "clean": "pnpm -r exec rm -rf dist node_modules .turbo"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.5",
+    "typescript": "^5.4.5"
+  }
+}

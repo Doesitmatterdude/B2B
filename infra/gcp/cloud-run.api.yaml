@@ -1,0 +1,80 @@
+# Cloud Run service for the BLS API (modular monolith).
+# Zero-downtime rolling deploys + autohealing. Database access uses the Cloud SQL
+# connector so each request runs its own per-request RLS transaction (set_config GUCs).
+# Apply with: gcloud run services replace infra/gcp/cloud-run.api.yaml --region <region>
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: bls-api
+  labels:
+    app: bls
+    component: api
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "10"
+        # Attach the Cloud SQL instance (connection name from cloud-sql.tf output).
+        run.googleapis.com/cloudsql-instances: PROJECT_ID:REGION:bls-postgres
+        # Use transaction/session pooling compatible connector for per-request RLS tx.
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      serviceAccountName: bls-media@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - name: api
+          image: REGION-docker.pkg.dev/PROJECT_ID/bls/bls-api:latest
+          ports:
+            - name: http1
+              containerPort: 3000
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: API_PORT
+              value: "3000"
+            - name: COOKIE_SECURE
+              value: "true"
+            # Secrets are mounted from Secret Manager.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: bls-database-url
+                  key: latest
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: bls-redis-url
+                  key: latest
+            - name: JWT_ACCESS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bls-jwt-access-secret
+                  key: latest
+            - name: JWT_REFRESH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bls-jwt-refresh-secret
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3000
+            periodSeconds: 30
+  traffic:
+    - percent: 100
+      latestRevision: true

@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+  PNPM_VERSION: "9"
+
+jobs:
+  lint-typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @bls/shared build
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    needs: lint-typecheck
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @bls/shared build
+      - run: pnpm test:unit
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    needs: lint-typecheck
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: bls
+          POSTGRES_PASSWORD: bls
+          POSTGRES_DB: bls_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bls -d bls_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://bls:bls@localhost:5432/bls_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: test-access-secret-test-access-secret-32
+      JWT_REFRESH_SECRET: test-refresh-secret-test-refresh-secret-32
+      CSRF_SECRET: test-csrf-secret-test-csrf-secret-3232
+      GCP_PROJECT_ID: bls-test
+      GCS_BUCKET: bls-media-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @bls/shared build
+      - run: pnpm --filter @bls/api prisma:generate
+      - run: pnpm test:integration
+
+  pbt:
+    name: Property-based tests
+    runs-on: ubuntu-latest
+    needs: lint-typecheck
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: bls
+          POSTGRES_PASSWORD: bls
+          POSTGRES_DB: bls_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bls -d bls_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://bls:bls@localhost:5432/bls_test?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: test-access-secret-test-access-secret-32
+      JWT_REFRESH_SECRET: test-refresh-secret-test-refresh-secret-32
+      CSRF_SECRET: test-csrf-secret-test-csrf-secret-3232
+      GCP_PROJECT_ID: bls-test
+      GCS_BUCKET: bls-media-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @bls/shared build
+      - run: pnpm --filter @bls/api prisma:generate
+      - run: pnpm test:pbt

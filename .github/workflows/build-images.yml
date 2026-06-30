@@ -1,0 +1,55 @@
+name: Build Images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  GCP_REGION: asia-south1
+  ARTIFACT_REPO: bls
+
+jobs:
+  build-and-push:
+    name: Build & push to Artifact Registry
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation
+    strategy:
+      matrix:
+        image:
+          - name: bls-api
+            dockerfile: infra/docker/api.Dockerfile
+          - name: bls-web
+            dockerfile: infra/docker/web.Dockerfile
+          - name: bls-nginx
+            dockerfile: infra/docker/nginx.Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Compute image tag
+        id: tag
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & push ${{ matrix.image.name }}
+        run: |
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${ARTIFACT_REPO}/${{ matrix.image.name }}"
+          docker build -f "${{ matrix.image.dockerfile }}" \
+            -t "${IMAGE}:${{ steps.tag.outputs.tag }}" \
+            -t "${IMAGE}:latest" .
+          docker push "${IMAGE}:${{ steps.tag.outputs.tag }}"
+          docker push "${IMAGE}:latest"

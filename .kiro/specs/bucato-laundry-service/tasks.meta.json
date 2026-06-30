@@ -1,0 +1,37 @@
+{
+  "pbtResults": {
+    "2.4 Write property test for cross-client and cross-tenant non-leakage": {
+      "status": "passed",
+      "lastRunTimestamp": 1782782689138
+    },
+    "2.5 Write property test for tenant and client write-guard": {
+      "status": "passed",
+      "lastRunTimestamp": 1782782690149
+    },
+    "2.6 Write property test for soft-delete invisibility with retention": {
+      "status": "passed",
+      "lastRunTimestamp": 1782782690765
+    },
+    "3.4 Write property test for outbox at-least-once delivery": {
+      "status": "passed",
+      "lastRunTimestamp": 1782783428272
+    },
+    "4.4 Write property test for OTP format and expiry": {
+      "status": "passed",
+      "lastRunTimestamp": 1782784371281
+    },
+    "4.5 Write property test for indistinguishable OTP rejection": {
+      "status": "passed",
+      "lastRunTimestamp": 1782784372911
+    },
+    "4.6 Write property test for refresh-token rotation and reuse detection": {
+      "status": "passed",
+      "lastRunTimestamp": 1782784372998
+    },
+    "5.3 Write property test for RBAC permission consistency": {
+      "status": "passed",
+      "lastRunTimestamp": 1782785052821
+    }
+  },
+  "executionHistory": {}
+}

@@ -1,0 +1,44 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# REFERENCE ONLY — production does NOT run this file.
+#
+# In production the data tier runs on managed GCP services:
+#   • PostgreSQL 15      -> Cloud SQL (managed daily backups + PITR) — see infra/gcp/cloud-sql.tf
+#   • Redis 7            -> Memorystore for Redis — see infra/gcp/memorystore.tf
+#   • Media object store -> private GCS bucket (signed-URL access) — see infra/gcp/gcs-bucket.tf
+#   • App tier (api/web) -> Cloud Run — see infra/gcp/cloud-run.api.yaml
+#
+# This compose file documents how the same images would be wired against
+# externally-managed Postgres/Redis when running the containers on a single host
+# (e.g. a staging VM). Connection strings point at managed endpoints supplied via
+# the environment; no postgres/redis containers are defined here on purpose.
+# ──────────────────────────────────────────────────────────────────────────────
+services:
+  api:
+    image: ${ARTIFACT_REGISTRY}/bls-api:${IMAGE_TAG:-latest}
+    restart: always
+    environment:
+      NODE_ENV: production
+      # Cloud SQL connector / pooler endpoint (transaction or session pooling mode
+      # so per-request RLS set_config GUCs never leak across requests).
+      DATABASE_URL: ${DATABASE_URL}
+      # Memorystore endpoint.
+      REDIS_URL: ${REDIS_URL}
+      COOKIE_SECURE: "true"
+    expose:
+      - "3000"
+
+  web:
+    image: ${ARTIFACT_REGISTRY}/bls-web:${IMAGE_TAG:-latest}
+    restart: always
+    depends_on:
+      - api
+
+  nginx:
+    image: ${ARTIFACT_REGISTRY}/bls-nginx:${IMAGE_TAG:-latest}
+    restart: always
+    depends_on:
+      - api
+      - web
+    ports:
+      - "80:80"
+      - "443:443"

@@ -1,0 +1,64 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["Build Images"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GCP_REGION: asia-south1
+
+jobs:
+  deploy:
+    name: Migrate & deploy to GCP
+    runs-on: ubuntu-latest
+    # Only deploy if the upstream image build succeeded.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "9"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      # ── Run database migrations + RLS SQL before rolling out new revision ──
+      - name: Run migrations (Prisma migrate deploy + RLS SQL)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          pnpm --filter @bls/shared build
+          bash infra/scripts/migrate.sh
+
+      # ── Deploy the API to Cloud Run (zero-downtime rolling) ────────────────
+      - name: Deploy API to Cloud Run
+        run: |
+          gcloud run services replace infra/gcp/cloud-run.api.yaml \
+            --region "${GCP_REGION}" \
+            --quiet
+
+      - name: Route 100% traffic to latest revision
+        run: |
+          gcloud run services update-traffic bls-api \
+            --region "${GCP_REGION}" \
+            --to-latest \
+            --quiet

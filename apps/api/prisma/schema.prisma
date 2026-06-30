@@ -1,0 +1,607 @@
+// apps/api/prisma/schema.prisma
+//
+// Bucato Laundry Service (BLS) data model.
+//
+// Conventions (design "Data Model", Requirements 3 & 24):
+//   - id          UUID v4 primary key (`@default(uuid())`)
+//   - tenantId    non-null Operator Tenant axis on EVERY model (Req 3.1, 3.2)
+//   - clientId    Client Scope axis on every client-owned model (Req 3.1, 3.3)
+//   - createdAt / updatedAt timestamptz; deletedAt nullable soft-delete (Req 3.6, 24.2)
+//   - money stored as BigInt paise; timestamps stored UTC as timestamptz (Req 24)
+//   - version Int @default(0) optimistic-concurrency Version Token on Lot/LotItem (Req 16.7, 16.8)
+//
+// Row-Level Security (enable + role-aware policies) is applied out-of-band via
+// prisma/rls/001_enable_rls.sql and prisma/rls/002_policies.sql after migrations.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums (mirror @bls/shared/enums.ts) ──────────────────────────────────────
+
+enum Role {
+  ADMIN
+  DELIVERY_BOY
+  TAGGER
+  PACKER
+}
+
+enum ClientType {
+  HOTEL
+  HOSTEL
+  PG
+  COACHING_CENTER
+  SCHOOL
+}
+
+enum LotStatus {
+  COLLECTED
+  TAGGED
+  WASHED
+  DRYING
+  IRONED
+  PACKED
+  READY
+  DELIVERED
+  COMPLETED
+}
+
+enum CountStage {
+  STAGE_1
+  STAGE_2
+  STAGE_3
+  STAGE_4
+}
+
+enum DiscrepancyKind {
+  MISSING
+  EXTRA
+  UNKNOWN
+  FOUND
+}
+
+enum DefectKind {
+  STAINED
+  TORN
+  BURN
+  BUTTON_MISSING
+}
+
+enum PendingKind {
+  MISSING
+  DEFERRED
+}
+
+enum InvestigationStatus {
+  OPEN
+  INVESTIGATING
+  RECOVERED
+  COMPENSATION
+  CLOSED
+}
+
+enum ComplaintType {
+  MISSING_ITEM
+  DAMAGE
+  DELAY
+  WRONG_COUNT
+  QUALITY
+  OTHER
+}
+
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum BagStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MediaKind {
+  PHOTO
+  SIGNATURE
+}
+
+enum SyncState {
+  PENDING
+  APPLIED
+  CONFLICT
+  FAILED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum SettingKey {
+  SHORTFALL_THRESHOLD
+  OTP_IP_RATE_LIMIT
+  MEDIA_MAX_BYTES
+  SIGNED_URL_TTL_SECONDS
+}
+
+// ── Identity ─────────────────────────────────────────────────────────────────
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  role         Role
+  name         String
+  email        String?   @unique // Admin only
+  passwordHash String? // Argon2id, Admin only (Req 1.7)
+  phone        String?   @unique // Worker only (Req 1.2)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime? @db.Timestamptz(6)
+
+  statusHistory LotStatusHistory[]
+  countEntries  CountEntry[]
+
+  @@index([tenantId])
+}
+
+// ── Client & catalog ─────────────────────────────────────────────────────────
+
+model Client {
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String     @db.Uuid // operator tenant (one value this build)
+  clientId     String     @unique @db.Uuid // Client Scope == own id; worker scoping references this
+  name         String
+  clientType   ClientType
+  address      String?
+  contactPhone String?
+  isActive     Boolean    @default(true)
+  fastTat      Boolean    @default(false) // Hotel same/next-day (Req 4.5)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime?  @db.Timestamptz(6)
+
+  schedules   ClientSchedule[]
+  itemColumns ClientItemColumn[]
+  bags        ClientBag[]
+  lots        Lot[]
+  complaints  Complaint[]
+  rateCards   RateCard[]
+
+  @@index([tenantId])
+  @@index([clientType, isActive])
+}
+
+model ClientSchedule {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid
+  clientId  String    @db.Uuid
+  weekday   Int // 0-6; exactly two rows per client (Req 4.4)
+  kind      String // PICKUP | DELIVERY
+  client    Client    @relation(fields: [clientId], references: [id])
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId])
+}
+
+model ClientItemColumn {
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @db.Uuid
+  clientId   String          @db.Uuid
+  itemTypeId String          @db.Uuid // FK to catalog (Req 6.2)
+  position   Int
+  client     Client          @relation(fields: [clientId], references: [id])
+  itemType   ItemTypeCatalog @relation(fields: [itemTypeId], references: [id])
+  createdAt  DateTime        @default(now()) @db.Timestamptz(6)
+  deletedAt  DateTime?       @db.Timestamptz(6)
+
+  @@unique([clientId, itemTypeId])
+  @@index([tenantId])
+}
+
+model ItemTypeCatalog {
+  id       String  @id @default(uuid()) @db.Uuid
+  tenantId String  @db.Uuid
+  name     String // bedsheet, towel, uniform...
+  isActive Boolean @default(true)
+
+  columns        ClientItemColumn[]
+  lotItems       LotItem[]
+  discrepancies  Discrepancy[]
+  defects        Defect[]
+  pendingItems   PendingItem[]
+  investigations Investigation[]
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId])
+}
+
+model ClientBag {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  clientId    String    @db.Uuid // Hostel/PG only (Req 7.1, 7.2)
+  label       String // 1-100 chars (Req 7.3)
+  description String? // 0-500 chars
+  tagNumber   String // 1-50 chars, globally unique (Req 7.4)
+  status      BagStatus @default(ACTIVE)
+  client      Client    @relation(fields: [clientId], references: [id])
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt   DateTime? @db.Timestamptz(6)
+
+  @@unique([tagNumber])
+  @@index([tenantId])
+}
+
+// ── Lots & counts ────────────────────────────────────────────────────────────
+
+model Lot {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @db.Uuid
+  clientId         String    @db.Uuid
+  status           LotStatus @default(COLLECTED)
+  blocked          Boolean   @default(false) // discrepancy block (Req 12.3)
+  deliveredPending Boolean   @default(false) // DELIVERED-with-pending (Req 11.6)
+  idempotencyKey   String // Stage 1 create dedupe (Req 8.9, 16.3)
+  version          Int       @default(0) // optimistic-concurrency Version Token (Req 16.7, 16.8)
+  stage1At         DateTime? @db.Timestamptz(6) // for TAT + packer ordering (Req 10.1, 18)
+  completedAt      DateTime? @db.Timestamptz(6)
+  client           Client    @relation(fields: [clientId], references: [id])
+
+  items          LotItem[]
+  history        LotStatusHistory[]
+  signatures     Signature[]
+  discrepancies  Discrepancy[]
+  defects        Defect[]
+  pendingItems   PendingItem[]
+  investigations Investigation[]
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status])
+}
+
+model LotItem {
+  id         String  @id @default(uuid()) @db.Uuid
+  tenantId   String  @db.Uuid
+  clientId   String  @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotId      String  @db.Uuid
+  bagId      String? @db.Uuid // nullable: standard batch (Req 7.6, 8.x)
+  itemTypeId String  @db.Uuid
+  // stageNCount columns are a read-optimized ROLL-UP derived from CountEntry rows
+  // (the normalized source of truth); they are recomputed whenever CountEntry rows change.
+  stage1Count Int  @default(0)
+  stage2Count Int?
+  stage3Count Int?
+  stage4Count Int?
+  version     Int  @default(0) // optimistic-concurrency Version Token (Req 16.7, 16.8)
+
+  lot          Lot             @relation(fields: [lotId], references: [id])
+  itemType     ItemTypeCatalog @relation(fields: [itemTypeId], references: [id])
+  countEntries CountEntry[]
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, lotId])
+  @@index([clientId])
+  @@index([bagId])
+}
+
+model CountEntry {
+  id               String     @id @default(uuid()) @db.Uuid
+  tenantId         String     @db.Uuid
+  clientId         String     @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotItemId        String     @db.Uuid
+  stage            CountStage // which of the four count stages
+  quantity         Int // 0 to 999,999 (Req 7.5, 8.8)
+  recordedByUserId String     @db.Uuid
+  recordedAt       DateTime   @db.Timestamptz(6)
+  idempotencyKey   String // offline dedupe (Req 16.3)
+  supersededById   String?    @db.Uuid // re-submission chain (Req 12.6)
+
+  recordedBy User        @relation(fields: [recordedByUserId], references: [id])
+  lotItem    LotItem     @relation(fields: [lotItemId], references: [id])
+  superseder CountEntry?  @relation("CountSupersession", fields: [supersededById], references: [id])
+  supersedes CountEntry[] @relation("CountSupersession")
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, lotItemId, stage])
+}
+
+model LotStatusHistory {
+  id             String     @id @default(uuid()) @db.Uuid
+  tenantId       String     @db.Uuid
+  clientId       String     @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotId          String     @db.Uuid
+  fromStatus     LotStatus?
+  toStatus       LotStatus
+  actingUserId   String     @db.Uuid
+  overrideReason String? // 10-500 chars on backward (Req 13.3)
+
+  lot        Lot  @relation(fields: [lotId], references: [id])
+  actingUser User @relation(fields: [actingUserId], references: [id])
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6) // UTC (Req 13.6)
+
+  @@index([tenantId, lotId])
+}
+
+model Signature {
+  id          String     @id @default(uuid()) @db.Uuid
+  tenantId    String     @db.Uuid
+  clientId    String     @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotId       String     @db.Uuid
+  stage       CountStage // Stage 1 and Stage 4 (Req 8.4, 11.2)
+  mediaFileId String     @db.Uuid
+  gpsLat      Float?
+  gpsLng      Float?
+
+  lot       Lot       @relation(fields: [lotId], references: [id])
+  mediaFile MediaFile @relation(fields: [mediaFileId], references: [id])
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId, lotId])
+}
+
+model MediaFile {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  clientId    String    @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  kind        MediaKind
+  gcsObject   String // private object path (Req 21)
+  contentType String // validated against allowlist (Req 21.3)
+  sizeBytes   Int // validated against MEDIA_MAX_BYTES (Req 21.3)
+
+  signatures Signature[]
+  defects    Defect[]
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId])
+  @@index([clientId])
+}
+
+model Discrepancy {
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @db.Uuid
+  clientId   String          @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotId      String          @db.Uuid
+  bagId      String?         @db.Uuid // nullable
+  itemTypeId String          @db.Uuid
+  stage      CountStage
+  kind       DiscrepancyKind
+  quantity   Int
+  note       String? // <=500 chars
+
+  lot      Lot             @relation(fields: [lotId], references: [id])
+  itemType ItemTypeCatalog @relation(fields: [itemTypeId], references: [id])
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, lotId])
+  @@index([clientId])
+}
+
+model Defect {
+  id          String     @id @default(uuid()) @db.Uuid
+  tenantId    String     @db.Uuid
+  clientId    String     @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotId       String     @db.Uuid
+  bagId       String?    @db.Uuid // nullable
+  itemTypeId  String     @db.Uuid
+  kind        DefectKind
+  note        String? // <=500 chars
+  mediaFileId String     @db.Uuid // photo required (Req 9.4, 10.7)
+
+  lot       Lot             @relation(fields: [lotId], references: [id])
+  itemType  ItemTypeCatalog @relation(fields: [itemTypeId], references: [id])
+  mediaFile MediaFile       @relation(fields: [mediaFileId], references: [id])
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, lotId])
+  @@index([clientId])
+}
+
+model PendingItem {
+  id         String      @id @default(uuid()) @db.Uuid
+  tenantId   String      @db.Uuid
+  clientId   String      @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  lotId      String      @db.Uuid
+  bagId      String?     @db.Uuid // nullable
+  itemTypeId String      @db.Uuid
+  kind       PendingKind // MISSING | DEFERRED (Req 11.4)
+  quantity   Int
+  resolved   Boolean     @default(false)
+  resolvedAt DateTime?   @db.Timestamptz(6)
+
+  lot      Lot             @relation(fields: [lotId], references: [id])
+  itemType ItemTypeCatalog @relation(fields: [itemTypeId], references: [id])
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, lotId])
+  @@index([clientId])
+}
+
+model Investigation {
+  id                String              @id @default(uuid()) @db.Uuid
+  tenantId          String              @db.Uuid
+  lotId             String              @db.Uuid
+  clientId          String              @db.Uuid
+  itemTypeId        String              @db.Uuid
+  shortfallQty      Int // >= 1 (Req 14.1)
+  originStage       CountStage
+  responsibleUserId String?             @db.Uuid
+  status            InvestigationStatus @default(OPEN)
+
+  lot      Lot                  @relation(fields: [lotId], references: [id])
+  itemType ItemTypeCatalog      @relation(fields: [itemTypeId], references: [id])
+  events   InvestigationEvent[]
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, lotId])
+}
+
+model InvestigationEvent {
+  id              String               @id @default(uuid()) @db.Uuid
+  tenantId        String               @db.Uuid
+  clientId        String               @db.Uuid // Client Scope for worker RLS (Req 3.1)
+  investigationId String               @db.Uuid
+  fromStatus      InvestigationStatus?
+  toStatus        InvestigationStatus
+  actingAdminId   String               @db.Uuid
+  note            String? // <=1000 chars (Req 14.3)
+
+  investigation Investigation @relation(fields: [investigationId], references: [id])
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId, investigationId])
+}
+
+model RateCard {
+  id         String @id @default(uuid()) @db.Uuid
+  tenantId   String @db.Uuid
+  clientId   String @db.Uuid
+  itemTypeId String @db.Uuid
+  pricePaise BigInt // stored only, no invoicing (Req 23.2)
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId])
+}
+
+model Complaint {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String          @db.Uuid
+  clientId      String          @db.Uuid
+  type          ComplaintType
+  status        ComplaintStatus @default(OPEN)
+  detail        String?
+  actingAdminId String?         @db.Uuid
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId, status])
+}
+
+// ── Tenant-only / system tables ──────────────────────────────────────────────
+
+model Notification {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @db.Uuid
+  recipientUserId String   @db.Uuid // Admin/Worker only, never client (Req 19)
+  channel         String // WHATSAPP | SMS | WEBPUSH
+  payload         Json
+  deliveredVia    String?
+  status          String // QUEUED | SENT | FAILED
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId, recipientUserId])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  actingUserId String?  @db.Uuid
+  action       String // AUTH | PERMISSION_DENIED | OVERRIDE | DATA_CHANGE
+  entity       String
+  entityId     String?  @db.Uuid
+  metadata     Json?
+  createdAt    DateTime @default(now()) @db.Timestamptz(6) // append-only (Req 20)
+
+  @@index([tenantId, createdAt])
+}
+
+model AnalyticsDailyRollup {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @db.Uuid
+  day           DateTime @db.Timestamptz(6) // UTC date bucket
+  bagId         String?  @db.Uuid // nullable
+  clientId      String?  @db.Uuid
+  clothesWashed Int      @default(0)
+  missingItems  Int      @default(0)
+  discrepancies Int      @default(0)
+  avgTatSeconds Int?
+  metrics       Json?
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenantId, day, clientId, bagId])
+  @@index([tenantId, day])
+}
+
+model Machine {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @db.Uuid
+  name      String
+  kind      String // washer | dryer | iron
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  deletedAt DateTime? @db.Timestamptz(6)
+
+  @@index([tenantId])
+}
+
+model Outbox {
+  id          String       @id @default(uuid()) @db.Uuid
+  tenantId    String       @db.Uuid
+  type        String // DISCREPANCY_ALERT | NOTIFICATION | ...
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now()) @db.Timestamptz(6) // earliest time the relay may pick this up
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  processedAt DateTime?    @db.Timestamptz(6)
+
+  @@index([status, availableAt]) // relay scan (Req 25.1-25.3)
+  @@index([tenantId])
+}
+
+model Setting {
+  id        String     @id @default(uuid()) @db.Uuid
+  tenantId  String     @db.Uuid
+  clientId  String?    @db.Uuid // null = tenant-wide default; set = per-client override
+  key       SettingKey // e.g. SHORTFALL_THRESHOLD (Req 10.6)
+  valueInt  Int?
+  valueStr  String?
+  createdAt DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+  deletedAt DateTime?  @db.Timestamptz(6)
+
+  @@unique([tenantId, clientId, key])
+  @@index([tenantId])
+}

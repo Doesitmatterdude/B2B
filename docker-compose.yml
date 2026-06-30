@@ -1,0 +1,87 @@
+# Local / development stack for the Bucato Laundry Service.
+# Mirrors production behavior (RLS, queues, outbox relay) using local containers
+# instead of managed GCP services. See docker-compose.prod.yml for the prod note.
+services:
+  postgres:
+    image: postgres:15
+    container_name: bls-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bls
+      POSTGRES_PASSWORD: bls
+      POSTGRES_DB: bls
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bls -d bls"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7
+    container_name: bls-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    container_name: bls-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://bls:bls@postgres:5432/bls?schema=public
+      REDIS_URL: redis://redis:6379
+      API_PORT: "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "3000"
+    ports:
+      - "3000:3000"
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+    container_name: bls-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    expose:
+      - "80"
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/docker/nginx.Dockerfile
+    container_name: bls-nginx
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    ports:
+      - "8080:80"
+      - "8443:443"
+
+volumes:
+  pgdata:
+  redisdata:
