@@ -1,12 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import {
   AUTH_USER_LOOKUP,
+  type AuthPrincipal,
   type AuthUserLookup,
 } from './auth-user.lookup';
 import { OtpService } from './otp.service';
 import { TokenService, type IssuedTokens, AUTH_INVALID } from './token.service';
+import { AuditService } from '../audit/audit.service';
 
 /** A session result plus the CSRF token the client must echo (Req 1.13). */
 export interface SessionResult extends IssuedTokens {
@@ -29,6 +31,7 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly otp: OtpService,
     @Inject(AUTH_USER_LOOKUP) private readonly users: AuthUserLookup,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   /** A fresh, high-entropy CSRF token for the double-submit cookie scheme. */
@@ -49,6 +52,11 @@ export class AuthService {
       throw new UnauthorizedException(AUTH_INVALID);
     }
     const issued = await this.tokens.issue({
+      userId: admin.userId,
+      tenantId: admin.tenantId,
+      role: 'ADMIN',
+    });
+    this.recordAuthEvent({
       userId: admin.userId,
       tenantId: admin.tenantId,
       role: 'ADMIN',
@@ -74,6 +82,7 @@ export class AuthService {
   async verifyOtp(phone: string, code: string): Promise<SessionResult> {
     const principal = await this.otp.verify(phone, code);
     const issued = await this.tokens.issue(principal);
+    this.recordAuthEvent(principal);
     return { ...issued, csrfToken: this.newCsrfToken() };
   }
 
@@ -86,5 +95,32 @@ export class AuthService {
   /** Logout: revoke the whole refresh family (Req 1.10). */
   async logout(refreshToken: string | undefined): Promise<void> {
     if (refreshToken) await this.tokens.revokeFamily(refreshToken);
+  }
+
+  /**
+   * Append an authentication event to the immutable Audit_Log (Req 20.1).
+   * Best-effort and fire-and-forget: a successful authentication must never be
+   * blocked or failed by an audit-write error. The Audit_Log is tenant-scoped,
+   * so the write runs in a tenant-only (Admin) RLS context regardless of the
+   * authenticated principal's role; the acting user is preserved in
+   * `actingUserId`. The audit dependency is optional so the auth module can be
+   * exercised in isolation without the audit/data layer.
+   */
+  private recordAuthEvent(principal: AuthPrincipal): void {
+    if (!this.audit) return;
+    void this.audit
+      .append(
+        { tenantId: principal.tenantId, role: 'ADMIN', clientScope: [] },
+        {
+          actingUserId: principal.userId,
+          action: 'AUTH',
+          entity: 'User',
+          entityId: principal.userId,
+          metadata: { role: principal.role },
+        },
+      )
+      .catch(() => {
+        // Swallow: auditing is best-effort and never affects auth outcomes.
+      });
   }
 }

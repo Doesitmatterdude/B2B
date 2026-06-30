@@ -8,6 +8,7 @@ import { AppModule } from './app.module';
 import type { AppConfig } from './config/configuration';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ZodValidationPipe } from './common/pipes/zod-validation.pipe';
+import { JsonLogger } from './common/observability/json.logger';
 import { PrismaService } from './prisma/prisma.service';
 
 /**
@@ -23,6 +24,9 @@ import { PrismaService } from './prisma/prisma.service';
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule, { bufferLogs: false });
+
+  // Structured JSON logging with request/trace-id correlation (task 30.5).
+  app.useLogger(new JsonLogger());
 
   const config = app.get(ConfigService) as ConfigService<AppConfig, true>;
 

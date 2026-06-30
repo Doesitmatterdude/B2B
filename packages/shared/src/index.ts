@@ -38,3 +38,4 @@ export * from './schemas/rate-card.schema';
 export * from './schemas/settings.schema';
 export * from './schemas/dashboard.schema';
 export * from './schemas/analytics.schema';
+export * from './schemas/audit.schema';

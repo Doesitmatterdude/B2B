@@ -131,6 +131,19 @@ export const OutboxStatus = z.enum([
 ]);
 export type OutboxStatus = z.infer<typeof OutboxStatus>;
 
+/**
+ * Auditable action categories recorded in the immutable Audit_Log (Req 20.1):
+ * authentication events, permission-denied events, Lot backward overrides, and
+ * data modifications. Mirrors the `action` values written to `AuditLog`.
+ */
+export const AuditAction = z.enum([
+  'AUTH',
+  'PERMISSION_DENIED',
+  'OVERRIDE',
+  'DATA_CHANGE',
+]);
+export type AuditAction = z.infer<typeof AuditAction>;
+
 export const SettingKey = z.enum([
   'SHORTFALL_THRESHOLD',
   'OTP_IP_RATE_LIMIT',

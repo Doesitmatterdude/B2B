@@ -10,6 +10,7 @@ const NAV = [
   { to: '/admin/investigations', label: 'Investigations' },
   { to: '/admin/complaints', label: 'Complaints' },
   { to: '/admin/reports', label: 'Reports' },
+  { to: '/admin/audit', label: 'Audit Log' },
 ];
 
 /**

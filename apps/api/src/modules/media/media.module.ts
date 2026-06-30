@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SettingsModule } from '../settings/settings.module';
 import { GcsStoragePort } from './gcs-storage.port';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
@@ -15,6 +16,7 @@ import { STORAGE_PORT } from './storage.port';
  * can resolve media references when persisting signatures/photos.
  */
 @Module({
+  imports: [SettingsModule],
   controllers: [MediaController],
   providers: [
     MediaService,

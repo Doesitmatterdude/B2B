@@ -30,6 +30,7 @@ export const ERROR_STATUS = {
   GPS_REQUIRED: HttpStatus.UNPROCESSABLE_ENTITY, // 422 missing GPS at delivery — 11.3
   MEDIA_TYPE_REJECTED: HttpStatus.UNPROCESSABLE_ENTITY, // 422 content type not allowed — 21.3
   MEDIA_TOO_LARGE: HttpStatus.UNPROCESSABLE_ENTITY, // 422 media size exceeds max — 21.3
+  MEDIA_URL_EXPIRED: HttpStatus.FORBIDDEN, // 403 access via an expired signed URL — 21.4
   BAG_INACTIVE: HttpStatus.UNPROCESSABLE_ENTITY, // 422 count against inactive bag — 7.7
   BAG_NOT_ALLOWED: HttpStatus.UNPROCESSABLE_ENTITY, // 422 bag on non-Hostel/PG — 7.2
 

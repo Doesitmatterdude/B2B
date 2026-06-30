@@ -12,6 +12,7 @@ import { CountEntriesService } from '../../src/modules/counts/count-entries.serv
 import { Stage2TaggingService } from '../../src/modules/counts/stage2-tagging.service';
 import { OutboxService } from '../../src/modules/outbox/outbox.service';
 import { LotsService } from '../../src/modules/lots/lots.service';
+import { AuditService } from '../../src/modules/audit/audit.service';
 
 /**
  * In-memory harness for the Stage 2 tagging + lot-transition property/unit tests
@@ -410,7 +411,7 @@ export function buildStage2Harness(): {
     new OutboxService(),
     new EventEmitter2(),
   );
-  const lots = new LotsService(context, tenancy);
+  const lots = new LotsService(context, tenancy, new AuditService(context, tenancy));
   return { stage2, lots, db };
 }
 

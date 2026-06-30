@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Queue, type JobsOptions } from 'bullmq';
 import IORedis from 'ioredis';
 import type { AppConfig } from '../../config/configuration';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { NotificationProcessor } from './notification.processor';
 import { JobScheduler } from './scheduler';
 import {
@@ -61,6 +62,7 @@ const queuePortProvider: Provider = {
  */
 @Global()
 @Module({
+  imports: [NotificationsModule],
   providers: [
     redisProvider,
     notificationQueueProvider,

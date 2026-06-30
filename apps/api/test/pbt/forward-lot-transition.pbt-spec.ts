@@ -5,6 +5,7 @@ import { AppException } from '../../src/common/errors/error-codes';
 import { LotsService } from '../../src/modules/lots/lots.service';
 import { ContextService, type RequestContext } from '../../src/prisma/context.service';
 import { TenancyService } from '../../src/modules/tenancy/tenancy.service';
+import { AuditService } from '../../src/modules/audit/audit.service';
 import type { AuthPrincipal } from '../../src/modules/auth/auth-user.lookup';
 import type { Prisma } from '@prisma/client';
 
@@ -88,7 +89,11 @@ function buildLotsHarness() {
   } as unknown as ContextService;
 
   const tenancy = new TenancyService();
-  const lotsService = new LotsService(contextService, tenancy);
+  const lotsService = new LotsService(
+    contextService,
+    tenancy,
+    new AuditService(contextService, tenancy),
+  );
 
   return { lotsService, lots, history, auditLogs };
 }

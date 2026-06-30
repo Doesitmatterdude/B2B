@@ -7,6 +7,7 @@ import { DashboardPage } from '@/features/admin/dashboard/DashboardPage';
 import { InvestigationsPage } from '@/features/admin/investigations/InvestigationsPage';
 import { ComplaintsPage } from '@/features/admin/complaints/ComplaintsPage';
 import { ReportsPage } from '@/features/admin/analytics/ReportsPage';
+import { AuditLogPage } from '@/features/admin/audit/AuditLogPage';
 import { HistoryPage } from '@/features/worker/delivery-boy/history/HistoryPage';
 import { TodayPage } from '@/features/worker/delivery-boy/today/TodayPage';
 import { TaggingQueue } from '@/features/worker/tagger/TaggingQueue';
@@ -44,6 +45,7 @@ export function AppRoutes() {
           <Route path="investigations" element={<InvestigationsPage />} />
           <Route path="complaints" element={<ComplaintsPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="audit" element={<AuditLogPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Routes>

@@ -14,6 +14,7 @@ import {
 import { AppException } from '../../common/errors/error-codes';
 import { ContextService } from '../../prisma/context.service';
 import type { AuthPrincipal } from '../auth/auth-user.lookup';
+import { AuditService } from '../audit/audit.service';
 import { TenancyService } from '../tenancy/tenancy.service';
 import { assertForwardByOne, isBackward, isForwardByOne } from './lot-lifecycle.machine';
 
@@ -52,6 +53,7 @@ export class LotsService {
   constructor(
     private readonly context: ContextService,
     private readonly tenancy: TenancyService,
+    private readonly audit: AuditService,
   ) {}
 
   /** List lots in a given lifecycle status for the wash-pipeline board. */
@@ -209,20 +211,21 @@ export class LotsService {
         },
       });
 
-      // Req 13.3: backward override is recorded in the Audit_Log.
+      // Req 13.3, 20.1: a backward override is recorded in the append-only
+      // Audit_Log (acting user, OVERRIDE action, affected Lot, UTC). Written via
+      // the AuditService within the same transaction so the audit row commits
+      // atomically with the override.
       if (backward) {
-        await tx.auditLog.create({
-          data: {
-            tenantId: ctx.tenantId,
-            actingUserId: userId,
-            action: 'OVERRIDE',
-            entity: 'Lot',
-            entityId: lot.id,
-            metadata: {
-              fromStatus: lot.status,
-              toStatus: input.targetStatus,
-              reason: input.overrideReason,
-            },
+        await this.audit.append(tx, {
+          tenantId: ctx.tenantId,
+          actingUserId: userId,
+          action: 'OVERRIDE',
+          entity: 'Lot',
+          entityId: lot.id,
+          metadata: {
+            fromStatus: lot.status,
+            toStatus: input.targetStatus,
+            reason: input.overrideReason,
           },
         });
       }

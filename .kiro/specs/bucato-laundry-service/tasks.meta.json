@@ -103,6 +103,18 @@
     "22.3 Write property test for investigation transition legality": {
       "status": "passed",
       "lastRunTimestamp": 1782814145039
+    },
+    "27.2 Write property test for append-only audit on auditable actions": {
+      "status": "passed",
+      "lastRunTimestamp": 1782817267076
+    },
+    "29.2 Write property test for notifications never reach clients": {
+      "status": "passed",
+      "lastRunTimestamp": 1782818598555
+    },
+    "30.4 Write property test for localization round-trips": {
+      "status": "passed",
+      "lastRunTimestamp": 1782818916808
     }
   },
   "executionHistory": {}

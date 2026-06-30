@@ -470,56 +470,56 @@ iterations. Tasks marked with `*` are optional test tasks. Shared PBT arbitrarie
 
 ### M7 — Hardening + Launch
 
-- [ ] 27. Implement immutable audit logging
-  - [ ] 27.1 Implement append-only audit log, DB trigger, interceptor, and UI
+- [x] 27. Implement immutable audit logging
+  - [x] 27.1 Implement append-only audit log, DB trigger, interceptor, and UI
     - Create `apps/api/src/modules/audit/` (`module`, `controller`, `service`) + `interceptors/audit.interceptor.ts`: append on auth, permission-denied, lot backward override, data modification (user, action, entity, UTC)
     - Add `BEFORE UPDATE OR DELETE` trigger on `AuditLog` + revoke UPDATE/DELETE privileges; `GET /audit` read-only; build `AuditLogPage.tsx`
     - _Requirements: 20.1, 20.2_
 
-  - [ ]* 27.2 Write property test for append-only audit on auditable actions
+  - [x]* 27.2 Write property test for append-only audit on auditable actions
     - **Property 23: Append-only audit on auditable actions** — record appended for each auditable action; modify/delete denied
     - **Validates: Requirements 20.1, 20.2**
 
-- [ ] 28. Implement rate limiting and media hardening
-  - [ ] 28.1 Implement Redis token-bucket rate limiting guard
+- [x] 28. Implement rate limiting and media hardening
+  - [x] 28.1 Implement Redis token-bucket rate limiting guard
     - Create `apps/api/src/guards/rate-limit.guard.ts`: per-client-identifier token bucket; 429 `RATE_LIMITED` on exhaustion; wire globally
     - _Requirements: 22.1_
 
-  - [ ] 28.2 Harden GCS signed-URL media flow
+  - [x] 28.2 Harden GCS signed-URL media flow
     - In `media.service.ts` enforce a content-type allowlist + max-size validation (from `Setting` `MEDIA_MAX_BYTES`) on upload, bounded signed-URL TTLs for both upload and read URLs (from `Setting` `SIGNED_URL_TTL_SECONDS`), and reject access through expired signed URLs; authorization check before issuing any URL
     - _Requirements: 21.1, 21.2, 21.3, 21.4_
 
-- [ ] 29. Implement internal notifications via outbox + queue
-  - [ ] 29.1 Implement notifications module (WhatsApp->SMS->web push, internal-only)
+- [x] 29. Implement internal notifications via outbox + queue
+  - [x] 29.1 Implement notifications module (WhatsApp->SMS->web push, internal-only)
     - Create `apps/api/src/modules/notifications/` (`module`, `service`, `channels/whatsapp.channel.ts`, `sms.channel.ts`, `webpush.channel.ts`) and wire `jobs/notification.processor.ts`: recipients Admin/Worker only (never Client); delivery flows through the transactional outbox + BullMQ pipeline (WhatsApp-first, SMS fallback, web push where subscribed) with durable retries; persist `Notification` with channel/result/deliveredVia
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 25.2_
 
-  - [ ]* 29.2 Write property test for notifications never reach clients
+  - [x]* 29.2 Write property test for notifications never reach clients
     - **Property 24: Notifications never reach clients** — resolved recipient set contains only Admin/Worker, never Client
     - **Validates: Requirements 19.1, 19.2**
 
-- [ ] 30. Implement security review, resilience, localization, and launch hardening
-  - [ ] 30.1 Perform security-hardening review and fixes
+- [x] 30. Implement security review, resilience, localization, and launch hardening
+  - [x] 30.1 Perform security-hardening review and fixes
     - Verify and close gaps for httpOnly/Secure/SameSite refresh cookie + CSRF, refresh rotation/reuse-detection, per-IP OTP throttle, parameterized `set_config` (no `$executeRawUnsafe`), and the append-only `AuditLog` trigger; add focused regression tests where gaps are found
     - _Requirements: 1.11, 1.12, 1.13, 1.14, 3.2, 20.2_
 
-  - [ ] 30.2 Implement backup/restore drill referencing Cloud SQL PITR
+  - [x] 30.2 Implement backup/restore drill referencing Cloud SQL PITR
     - Add `infra/gcp/restore-runbook.md` plus a smoke test verifying the Cloud SQL managed daily backup + point-in-time recovery settings are present/enabled in `infra/gcp/cloud-sql.tf`
     - _Requirements: 22.2, 22.3_
 
-  - [ ] 30.3 Implement dark mode and Asia/Kolkata/INR localization polish
+  - [x] 30.3 Implement dark mode and Asia/Kolkata/INR localization polish
     - Wire `theme.store.ts` dark mode; render all timestamps Asia/Kolkata from UTC; format INR from paise across UI using `@bls/shared` helpers
     - _Requirements: 24.1, 24.3, 24.4_
 
-  - [ ]* 30.4 Write property test for localization round-trips
+  - [x]* 30.4 Write property test for localization round-trips
     - **Property 29: Localization round-trips** — UTC<->Asia/Kolkata instant preserved; paise->INR->paise preserved
     - **Validates: Requirements 24.1, 24.2, 24.3**
 
-  - [ ]* 30.5 Write load-testing scripts and observability configuration
+  - [x]* 30.5 Write load-testing scripts and observability configuration
     - Add k6 (or equivalent) load-test scripts for auth + count submission + sync paths; add structured logging/metrics/tracing config and security headers verification smoke test
     - _Requirements: 22.1, 22.2_
 
-- [ ] 31. M7 Final Checkpoint
+- [x] 31. M7 Final Checkpoint
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
