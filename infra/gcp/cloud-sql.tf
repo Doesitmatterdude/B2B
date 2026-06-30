@@ -2,30 +2,11 @@
 # Cloud SQL for PostgreSQL 15 — BLS production data tier.
 # Managed automated DAILY backups + point-in-time recovery (PITR) directly
 # satisfy Requirements 22.2 (backup at least every 24h) and 22.3 (PITR).
+#
+# Input variables are declared in variables.tf; outputs in outputs.tf; the
+# provider, versions, generated DB password, and Secret Manager wiring live in
+# main.tf / secrets.tf.
 # ──────────────────────────────────────────────────────────────────────────────
-
-variable "project_id" {
-  type        = string
-  description = "GCP project id"
-}
-
-variable "region" {
-  type        = string
-  default     = "asia-south1" # Mumbai — close to Asia/Kolkata operations
-  description = "GCP region"
-}
-
-variable "db_tier" {
-  type        = string
-  default     = "db-custom-2-7680"
-  description = "Cloud SQL machine tier"
-}
-
-variable "authorized_network" {
-  type        = string
-  default     = ""
-  description = "Optional VPC self-link for private IP connectivity"
-}
 
 resource "google_sql_database_instance" "bls_postgres" {
   name             = "bls-postgres"
@@ -38,9 +19,9 @@ resource "google_sql_database_instance" "bls_postgres" {
 
   settings {
     tier              = var.db_tier
-    availability_type = "REGIONAL" # high availability (synchronous standby)
+    availability_type = var.db_availability_type # default REGIONAL (synchronous standby)
     disk_type         = "PD_SSD"
-    disk_size         = 50
+    disk_size         = var.db_disk_size
     disk_autoresize   = true
 
     # ── Backups + PITR (Req 22.2, 22.3) ──────────────────────────────────────
@@ -89,20 +70,11 @@ resource "google_sql_database" "bls" {
 }
 
 # Application DB role. RLS is FORCED for this role in migrations so policies always apply.
+# The password is generated (random_password.bls_app in main.tf) and stored in
+# Secret Manager (secrets.tf) — it is never written to source or tfvars.
 resource "google_sql_user" "bls_app" {
   name     = "bls_app"
   project  = var.project_id
   instance = google_sql_database_instance.bls_postgres.name
-  password = var.app_db_password
-}
-
-variable "app_db_password" {
-  type        = string
-  sensitive   = true
-  description = "Password for the bls_app role (store in Secret Manager)"
-}
-
-output "instance_connection_name" {
-  value       = google_sql_database_instance.bls_postgres.connection_name
-  description = "Used by the Cloud SQL connector from Cloud Run"
+  password = random_password.bls_app.result
 }

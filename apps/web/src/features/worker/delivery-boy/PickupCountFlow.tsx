@@ -167,7 +167,7 @@ export function PickupCountFlow({
         </p>
       ) : null}
 
-      <Button type="submit" disabled={mutation.isPending} className="w-full">
+      <Button type="submit" disabled={mutation.isPending} className="w-full" data-testid="pickup-submit">
         {mutation.isPending ? 'Submitting…' : 'Submit pickup'}
       </Button>
     </form>

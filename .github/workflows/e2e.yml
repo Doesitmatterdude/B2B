@@ -11,6 +11,24 @@ concurrency:
 env:
   NODE_VERSION: "20"
   PNPM_VERSION: "9"
+  # ── Stack endpoints (api + web preview brought up in this job) ──────────────
+  E2E_BASE_URL: http://127.0.0.1:4173
+  # The built web app calls the live API under its versioned prefix (/api/v1).
+  VITE_API_BASE_URL: http://127.0.0.1:3000/api/v1
+  # ── API runtime config (matches docker-compose / .env.example) ─────────────
+  DATABASE_URL: postgresql://bls:bls@localhost:5432/bls?schema=public
+  REDIS_URL: redis://localhost:6379
+  JWT_ACCESS_SECRET: e2e-access-secret-e2e-access-secret-3232
+  JWT_REFRESH_SECRET: e2e-refresh-secret-e2e-refresh-secret-32
+  CSRF_SECRET: e2e-csrf-secret-e2e-csrf-secret-323232
+  GCP_PROJECT_ID: bls-e2e
+  GCS_BUCKET: bls-media-e2e
+  NODE_ENV: development
+  API_PORT: "3000"
+  COOKIE_SECURE: "false"
+  COOKIE_DOMAIN: localhost
+  # Allow the web-preview origin to call the API (cross-origin + credentials).
+  CORS_ORIGINS: http://127.0.0.1:4173,http://localhost:4173
 
 jobs:
   playwright:
@@ -25,16 +43,84 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @bls/shared build
+      - run: pnpm --filter @bls/api prisma:generate
+
+      # ── Bring up Postgres + Redis (docker compose) ─────────────────────────
+      - name: Start postgres + redis
+        run: docker compose up -d postgres redis
+
+      - name: Wait for postgres + redis to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose exec -T postgres pg_isready -U bls -d bls \
+               && docker compose exec -T redis redis-cli ping | grep -q PONG; then
+              echo "postgres + redis ready"; exit 0
+            fi
+            echo "waiting for dependencies ($i)…"; sleep 2
+          done
+          echo "dependencies did not become ready in time" >&2; exit 1
+
+      # ── Apply migrations + RLS SQL, then seed baseline data ────────────────
+      - name: Run migrations (Prisma migrate deploy + RLS SQL)
+        run: bash infra/scripts/migrate.sh
+
+      - name: Seed baseline data
+        run: bash infra/scripts/seed.sh
+
+      # ── Build + start the API (Cloud Run image entrypoint equivalent) ──────
+      - name: Build API
+        run: pnpm --filter @bls/api build
+
+      - name: Start API
+        run: |
+          node apps/api/dist/main.js > api.log 2>&1 &
+          echo "API_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Wait for API readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:3000/api/v1/health" >/dev/null; then
+              echo "API is up"; exit 0
+            fi
+            echo "waiting for API ($i)…"; sleep 2
+          done
+          echo "API did not become ready in time" >&2; cat api.log >&2; exit 1
+
+      # ── Build the web app so Playwright can serve the production preview ───
+      - name: Build web
+        run: pnpm --filter @bls/web build
+
       - name: Install Playwright browsers
-        run: pnpm --filter @bls/web exec playwright install --with-deps
+        run: pnpm --filter @bls/web exec playwright install --with-deps chromium
+
+      # Playwright's webServer config starts `vite preview` on :4173 against the
+      # live API (VITE_API_BASE_URL), then runs the admin + worker suites.
       - name: Run E2E tests
-        run: pnpm test:e2e
+        run: pnpm --filter @bls/web e2e
+
+      - name: Stop API
+        if: always()
+        run: kill "${API_PID}" 2>/dev/null || true
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v
+
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: apps/web/playwright-report
+          retention-days: 7
+
+      - name: Upload API log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-api-log
+          path: api.log
           retention-days: 7

@@ -73,7 +73,7 @@ export function TaggingQueue() {
 
   const lots = data ?? [];
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="tagging-queue">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
         Tagging queue
         <span className="ml-2 text-foreground">({lots.length})</span>
@@ -83,7 +83,7 @@ export function TaggingQueue() {
       ) : (
         <div className="space-y-3">
           {lots.map((lot) => (
-            <Card key={lot.lotId}>
+            <Card key={lot.lotId} data-testid="tagging-lot">
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle>Lot {lot.lotId.slice(0, 8)}</CardTitle>
                 {lot.blocked ? (
@@ -95,6 +95,7 @@ export function TaggingQueue() {
               <CardContent>
                 <Button
                   className="w-full"
+                  data-testid="open-tagging"
                   onClick={() => setSelectedLotId(lot.lotId)}
                 >
                   Open tagging count

@@ -38,6 +38,7 @@ export function WorkerLayout() {
           <NavLink
             key={tab.to}
             to={tab.to}
+            data-testid={`worker-nav-${tab.to.split('/').pop()}`}
             className={({ isActive }) =>
               cn(
                 'flex-1 py-3 text-center text-sm font-medium',

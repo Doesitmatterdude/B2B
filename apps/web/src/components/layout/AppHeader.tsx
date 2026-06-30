@@ -31,6 +31,8 @@ export function AppHeader({ title }: { title: string }) {
               : 'bg-destructive text-destructive-foreground',
           )}
           aria-live="polite"
+          data-testid="online-indicator"
+          data-online={online ? 'true' : 'false'}
         >
           {online ? 'Online' : 'Offline'}
         </span>
@@ -38,11 +40,17 @@ export function AppHeader({ title }: { title: string }) {
           variant="ghost"
           size="icon"
           aria-label="Toggle dark mode"
+          data-testid="theme-toggle"
           onClick={toggleTheme}
         >
           {mode === 'dark' ? '☀' : '☾'}
         </Button>
-        <Button variant="outline" size="sm" onClick={() => void logout()}>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="logout-button"
+          onClick={() => void logout()}
+        >
           Logout
         </Button>
       </div>

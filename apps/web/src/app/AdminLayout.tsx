@@ -29,6 +29,7 @@ export function AdminLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                data-testid={`nav-${item.to.split('/').pop()}`}
                 className={({ isActive }) =>
                   cn(
                     'rounded-md px-3 py-2 text-sm font-medium',

@@ -33,6 +33,7 @@ export function LoginPage() {
             <Button
               variant={mode === 'worker' ? 'default' : 'outline'}
               size="sm"
+              data-testid="login-mode-worker"
               onClick={() => setMode('worker')}
             >
               Worker
@@ -40,6 +41,7 @@ export function LoginPage() {
             <Button
               variant={mode === 'admin' ? 'default' : 'outline'}
               size="sm"
+              data-testid="login-mode-admin"
               onClick={() => setMode('admin')}
             >
               Admin
@@ -77,12 +79,13 @@ function AdminLoginForm() {
   });
 
   return (
-    <form className="space-y-3" onSubmit={onSubmit}>
+    <form className="space-y-3" onSubmit={onSubmit} aria-label="admin login">
       <input
         className={inputClass}
         type="email"
         placeholder="Email"
         autoComplete="username"
+        data-testid="admin-email"
         {...register('email')}
       />
       <input
@@ -90,10 +93,20 @@ function AdminLoginForm() {
         type="password"
         placeholder="Password"
         autoComplete="current-password"
+        data-testid="admin-password"
         {...register('password')}
       />
-      {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
-      <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+      {formError ? (
+        <p className="text-sm text-destructive" data-testid="login-error">
+          {formError}
+        </p>
+      ) : null}
+      <Button
+        type="submit"
+        className="w-full"
+        data-testid="admin-submit"
+        disabled={formState.isSubmitting}
+      >
         Sign in
       </Button>
     </form>
@@ -144,6 +157,7 @@ function WorkerOtpForm() {
     <form
       className="space-y-3"
       onSubmit={stage === 'phone' ? submitPhone : submitOtp}
+      aria-label="worker login"
     >
       <input
         className={cn(inputClass, stage === 'otp' && 'opacity-60')}
@@ -151,6 +165,7 @@ function WorkerOtpForm() {
         placeholder="Phone number"
         autoComplete="tel"
         readOnly={stage === 'otp'}
+        data-testid="worker-phone"
         {...register('phone')}
       />
       {stage === 'otp' ? (
@@ -160,11 +175,21 @@ function WorkerOtpForm() {
           maxLength={6}
           placeholder="6-digit code"
           autoComplete="one-time-code"
+          data-testid="worker-otp"
           {...register('otp')}
         />
       ) : null}
-      {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
-      <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+      {formError ? (
+        <p className="text-sm text-destructive" data-testid="login-error">
+          {formError}
+        </p>
+      ) : null}
+      <Button
+        type="submit"
+        className="w-full"
+        data-testid="worker-submit"
+        disabled={formState.isSubmitting}
+      >
         {stage === 'phone' ? 'Send code' : 'Verify & sign in'}
       </Button>
     </form>
