@@ -58,6 +58,7 @@ export function ClientCard({ card }: { card: TodayClientCard }) {
             href={telHref}
             className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
             aria-label={`Call ${card.name}`}
+            data-testid="client-call"
           >
             Call
           </a>
@@ -68,6 +69,7 @@ export function ClientCard({ card }: { card: TodayClientCard }) {
           rel="noopener noreferrer"
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
           aria-label={`Navigate to ${card.name}`}
+          data-testid="client-navigate"
         >
           Navigate
         </a>

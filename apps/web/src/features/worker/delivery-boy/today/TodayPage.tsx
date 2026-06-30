@@ -12,7 +12,7 @@ function Section({
   emptyLabel: string;
 }) {
   return (
-    <section className="space-y-3">
+    <section className="space-y-3" data-testid={`today-section-${title.toLowerCase().replace(/\s+/g, '-')}`}>
       <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
         {title}
         <span className="ml-2 text-foreground">({cards.length})</span>
@@ -69,7 +69,7 @@ export function TodayPage() {
   }
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-6 p-4" data-testid="today-page">
       <Section
         title="Today Pickups"
         cards={data?.pickups ?? []}

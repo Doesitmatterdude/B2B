@@ -143,6 +143,7 @@ export function PackingCountFlow({
             : 'rounded-md border border-border p-3 text-sm text-muted-foreground'
         }
         role="status"
+        data-testid="reconciliation"
       >
         Lot net shortfall: <span className="font-semibold">{lotNetShortfall}</span>{' '}
         (threshold {lot.shortfallThreshold})
@@ -173,7 +174,7 @@ export function PackingCountFlow({
         </p>
       ) : null}
 
-      <Button type="submit" disabled={mutation.isPending} className="w-full">
+      <Button type="submit" disabled={mutation.isPending} className="w-full" data-testid="packing-submit">
         {mutation.isPending ? 'Submitting…' : 'Submit packing'}
       </Button>
     </form>

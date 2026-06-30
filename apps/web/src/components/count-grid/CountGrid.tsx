@@ -45,6 +45,7 @@ function CountInput({
       max={9999}
       step={1}
       aria-invalid={invalid}
+      data-testid={`count-input-${name.slice('counts.'.length)}`}
       className={cn(
         'h-11 w-24 rounded-md border bg-background px-3 text-right tabular-nums',
         invalid ? 'border-destructive' : 'border-input',

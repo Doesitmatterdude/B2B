@@ -40,7 +40,7 @@ export function ReportsPage() {
   };
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="reports-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-semibold">Reports</h1>
         <div className="flex gap-2">
@@ -48,6 +48,7 @@ export function ReportsPage() {
             size="sm"
             variant="outline"
             disabled={!data || exporting !== null}
+            data-testid="report-export-csv"
             onClick={() => void onExport('csv')}
           >
             {exporting === 'csv' ? 'Exporting…' : 'Export CSV'}
@@ -56,6 +57,7 @@ export function ReportsPage() {
             size="sm"
             variant="outline"
             disabled={!data || exporting !== null}
+            data-testid="report-export-pdf"
             onClick={() => void onExport('pdf')}
           >
             {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
@@ -73,7 +75,7 @@ export function ReportsPage() {
         <CardHeader>
           <CardTitle>{data?.title ?? REPORT_TITLES[type]}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4" data-testid="report-content">
           {isLoading ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Loading report…
@@ -116,6 +118,7 @@ function ReportTypeTabs({
           type="button"
           role="tab"
           aria-selected={value === type}
+          data-testid={`report-tab-${type}`}
           onClick={() => onChange(type)}
           className={cn(
             'rounded-full px-3 py-1.5 text-xs font-medium',

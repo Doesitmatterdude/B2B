@@ -58,12 +58,13 @@ function LogComplaintForm() {
         <CardTitle>Log a complaint</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="space-y-3" onSubmit={onSubmit}>
+        <form className="space-y-3" onSubmit={onSubmit} aria-label="log complaint">
           <label className="block text-sm">
             Client id
             <input
               className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
               placeholder="client uuid"
+              data-testid="complaint-client-id"
               {...register('clientId')}
             />
           </label>
@@ -71,6 +72,7 @@ function LogComplaintForm() {
             Type
             <select
               className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
+              data-testid="complaint-type"
               {...register('type')}
             >
               {(ComplaintType.options as ComplaintTypeValue[]).map((type) => (
@@ -85,10 +87,11 @@ function LogComplaintForm() {
             <textarea
               className="mt-1 w-full rounded-md border px-3 py-2 text-sm"
               rows={2}
+              data-testid="complaint-detail"
               {...register('detail')}
             />
           </label>
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" data-testid="complaint-submit" disabled={create.isPending}>
             Log complaint
           </Button>
           {formError ? (
@@ -114,7 +117,7 @@ function ComplaintRow({ complaint }: { complaint: Complaint }) {
   const statuses = ComplaintStatus.options as ComplaintStatusValue[];
 
   return (
-    <Card>
+    <Card data-testid="complaint-row" data-status={complaint.status}>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>
           {complaint.type} · Client {complaint.clientId.slice(0, 8)}
@@ -135,6 +138,7 @@ function ComplaintRow({ complaint }: { complaint: Complaint }) {
                 key={status}
                 variant="secondary"
                 disabled={change.isPending}
+                data-testid={`complaint-status-${status}`}
                 onClick={() => change.mutate({ id: complaint.id, status })}
               >
                 Mark {status}
@@ -156,13 +160,13 @@ export function ComplaintsPage() {
   const [showForm, setShowForm] = useState(false);
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="complaints-page">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Complaints
           <span className="ml-2 text-foreground">({data?.length ?? 0})</span>
         </h2>
-        <Button variant="ghost" onClick={() => setShowForm((value) => !value)}>
+        <Button variant="ghost" data-testid="complaints-toggle" onClick={() => setShowForm((value) => !value)}>
           {showForm ? 'Close' : 'Log complaint'}
         </Button>
       </div>

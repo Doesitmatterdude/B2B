@@ -190,7 +190,7 @@ export function TaggingCountFlow({
         </p>
       ) : null}
 
-      <Button type="submit" disabled={mutation.isPending} className="w-full">
+      <Button type="submit" disabled={mutation.isPending} className="w-full" data-testid="tagging-submit">
         {mutation.isPending ? 'Submitting…' : 'Submit tagging'}
       </Button>
     </form>

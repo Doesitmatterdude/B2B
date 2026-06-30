@@ -27,7 +27,7 @@ function InvestigationRow({ investigation }: { investigation: Investigation }) {
   const nextStatuses = nextInvestigationStatuses(investigation.status);
 
   return (
-    <Card>
+    <Card data-testid="investigation-row" data-status={investigation.status}>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>
           Lot {investigation.lotId.slice(0, 8)} · {investigation.shortfallQty}{' '}
@@ -51,6 +51,7 @@ function InvestigationRow({ investigation }: { investigation: Investigation }) {
                 key={next}
                 variant="secondary"
                 disabled={change.isPending}
+                data-testid={`investigation-transition-${next}`}
                 onClick={() =>
                   change.mutate({ id: investigation.id, toStatus: next })
                 }
@@ -111,7 +112,7 @@ export function InvestigationsPage() {
     : all;
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="investigations-page">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Investigations
@@ -119,6 +120,7 @@ export function InvestigationsPage() {
         </h2>
         <Button
           variant="ghost"
+          data-testid="investigations-filter"
           onClick={() => setFilterOpen((value) => !value)}
         >
           {filterOpen ? 'Show all' : 'Hide closed'}
@@ -127,7 +129,7 @@ export function InvestigationsPage() {
       {cases.length === 0 ? (
         <p className="text-sm text-muted-foreground">No investigation cases.</p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3" data-testid="investigations-list">
           {cases.map((investigation) => (
             <InvestigationRow
               key={investigation.id}

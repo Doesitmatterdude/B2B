@@ -1,19 +1,9 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # Memorystore for Redis 7 — backs OTP storage, refresh-token families,
 # rate-limit token buckets, and the BullMQ job queue.
+#
+# Input variables are declared in variables.tf; outputs in outputs.tf.
 # ──────────────────────────────────────────────────────────────────────────────
-
-variable "redis_tier" {
-  type        = string
-  default     = "STANDARD_HA" # HA with automatic failover
-  description = "Memorystore service tier"
-}
-
-variable "redis_memory_size_gb" {
-  type        = number
-  default     = 1
-  description = "Redis capacity in GiB"
-}
 
 resource "google_redis_instance" "bls_redis" {
   name               = "bls-redis"
@@ -44,12 +34,4 @@ resource "google_redis_instance" "bls_redis" {
       }
     }
   }
-}
-
-output "redis_host" {
-  value = google_redis_instance.bls_redis.host
-}
-
-output "redis_port" {
-  value = google_redis_instance.bls_redis.port
 }

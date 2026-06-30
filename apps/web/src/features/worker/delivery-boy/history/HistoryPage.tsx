@@ -12,7 +12,7 @@ import { usePickupHistory } from './use-pickup-history';
 function HistoryRow({ entry }: { entry: PickupHistoryEntry }) {
   const badge = pickupStatusBadge(entry.status);
   return (
-    <Card>
+    <Card data-testid="history-row">
       <CardContent className="flex items-start justify-between gap-3 p-4">
         <div className="min-w-0 space-y-1">
           <p className="truncate text-sm font-semibold text-foreground">
@@ -54,7 +54,7 @@ export function HistoryPage() {
   const { entries, isLoading, isError, error, refetch } = usePickupHistory();
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="history-page">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Pickup History

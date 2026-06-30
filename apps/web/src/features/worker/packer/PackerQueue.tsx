@@ -74,7 +74,7 @@ export function PackerQueue() {
 
   const lots = data ?? [];
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="packing-queue">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
         Packing queue
         <span className="ml-2 text-foreground">({lots.length})</span>
@@ -84,7 +84,7 @@ export function PackerQueue() {
       ) : (
         <div className="space-y-3">
           {lots.map((lot) => (
-            <Card key={lot.lotId}>
+            <Card key={lot.lotId} data-testid="packing-lot">
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle>Lot {lot.lotId.slice(0, 8)}</CardTitle>
                 <div className="flex items-center gap-2">
@@ -101,6 +101,7 @@ export function PackerQueue() {
               <CardContent>
                 <Button
                   className="w-full"
+                  data-testid="open-packing"
                   onClick={() => setSelectedLotId(lot.lotId)}
                 >
                   Open packing count

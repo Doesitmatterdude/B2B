@@ -13,7 +13,7 @@ import { useDashboard } from './use-dashboard';
 /** A single KPI card showing a label and its current value (Req 17.1). */
 function KpiCard({ label, value }: { label: string; value: string }) {
   return (
-    <Card>
+    <Card data-testid="kpi-card" aria-label={label}>
       <CardHeader className="pb-2">
         <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {label}
@@ -29,7 +29,10 @@ function KpiCard({ label, value }: { label: string; value: string }) {
 /** The six KPI cards across the top of the dashboard (Req 17.1). */
 function KpiGrid({ kpis }: { kpis: DashboardKpis }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+    <div
+      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6"
+      data-testid="kpi-grid"
+    >
       <KpiCard label="Active Clients" value={String(kpis.activeClients)} />
       <KpiCard label="Today Pickups" value={String(kpis.todayPickups)} />
       <KpiCard label="Today Deliveries" value={String(kpis.todayDeliveries)} />
@@ -52,10 +55,10 @@ function KpiGrid({ kpis }: { kpis: DashboardKpis }) {
 /** The active Admin_Alert strip summarising blocked lots (Req 17.3). */
 function AlertStrip({ alerts }: { alerts: DashboardAlert[] }) {
   return (
-    <Card>
+    <Card data-testid="alert-strip">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Alerts</CardTitle>
-        <Badge variant={alerts.length > 0 ? 'destructive' : 'secondary'}>
+        <Badge variant={alerts.length > 0 ? 'destructive' : 'secondary'} data-testid="alert-count">
           {alerts.length}
         </Badge>
       </CardHeader>
@@ -167,7 +170,7 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-testid="dashboard">
       <KpiGrid kpis={data.kpis} />
       <AlertStrip alerts={data.alerts} />
       <div className="grid gap-4 lg:grid-cols-2">
